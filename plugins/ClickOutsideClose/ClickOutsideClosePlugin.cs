@@ -42,12 +42,12 @@ internal sealed class ClickOutsideCloseModule : IModule
 
     public void Init(SlimApp app)
     {
-        _stack.PagePresented += OnPresented;
-        _stack.PageDismissed += OnDismissed;
         if (Engine.GetMainLoop() is not SceneTree tree)
             throw new InvalidOperationException("点外部关闭需要在场景树里 Init。");
 
         _window = tree.Root;
+        _stack.PagePresented += OnPresented;
+        _stack.PageDismissed += OnDismissed;
         _window.WindowInput += OnWindowInput;
     }
 
@@ -63,7 +63,12 @@ internal sealed class ClickOutsideCloseModule : IModule
 
     private void OnPresented(Control page) => _pages.Add(page);
 
-    private void OnDismissed(Control page) => _pages.Remove(page);
+    private void OnDismissed(Control page)
+    {
+        var index = _pages.LastIndexOf(page);
+        if (index >= 0)
+            _pages.RemoveAt(index);
+    }
 
     private void OnWindowInput(InputEvent @event)
     {

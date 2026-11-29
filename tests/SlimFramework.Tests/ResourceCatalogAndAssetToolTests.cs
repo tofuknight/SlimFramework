@@ -97,4 +97,38 @@ public sealed class ResourceCatalogAndAssetToolTests
         Assert.Throws<AssetCatalogException>(() => CSharpIdentifiers.ValidateConstants(badEntries, "AssetKeys"));
         Assert.Throws<AssetCatalogException>(() => AssetManifest.Read("""[{ "ref_key": 1, "unknown": "x", "path": "res://a.png" }]"""));
     }
+
+    [Fact]
+    public void GodotProjectCheck_ReadsOnlyRemapSectionUidFromImportFile()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), "slim_check_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            File.WriteAllText(Path.Combine(tempRoot, "project.godot"), "[application]\n");
+            var assetPath = Path.Combine(tempRoot, "hero.glb");
+            File.WriteAllText(assetPath, "stub");
+            File.WriteAllText(assetPath + ".import", """
+                [remap]
+                importer="scene"
+                uid="uid://hero_main"
+
+                [deps]
+                source_file="res://hero.glb"
+
+                [params]
+                _subresources={"materials":{"mat":{"uid":"uid://dep_material"}}}
+                """);
+
+            var entries = AssetManifest.Read("""
+                [{ "ref_key": 1, "constant": "Hero", "uid": "uid://hero_main", "path": "res://hero.glb" }]
+                """);
+            GodotProjectCheck.Check(tempRoot, entries);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+                Directory.Delete(tempRoot, recursive: true);
+        }
+    }
 }

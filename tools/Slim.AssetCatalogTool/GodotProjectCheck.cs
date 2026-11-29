@@ -108,7 +108,8 @@ internal static class GodotProjectCheck
         var importFile = resourcePath + ".import";
         if (File.Exists(importFile))
         {
-            var uid = ReadUidAttribute(File.ReadAllText(importFile), importFile);
+            var remap = ReadImportRemapSection(File.ReadAllText(importFile));
+            var uid = ReadUidAttribute(remap, importFile);
             if (uid.Length > 0)
                 sources.Add(new UidSource(".import", uid));
         }
@@ -168,6 +169,29 @@ internal static class GodotProjectCheck
         return uid ?? "";
     }
 
+    private static string ReadImportRemapSection(string text)
+    {
+        using var reader = new StringReader(text);
+        var inRemap = false;
+        var builder = new System.Text.StringBuilder();
+        while (reader.ReadLine() is { } line)
+        {
+            var trimmed = line.Trim();
+            if (trimmed.StartsWith('[') && trimmed.EndsWith(']'))
+            {
+                if (inRemap)
+                    break;
+                inRemap = string.Equals(trimmed, "[remap]", StringComparison.Ordinal);
+                continue;
+            }
+
+            if (inRemap)
+                builder.AppendLine(line);
+        }
+
+        return builder.ToString();
+    }
+
     private static string ReadFirstLine(string path)
     {
         using var stream = File.OpenRead(path);
@@ -193,7 +217,8 @@ internal static class GodotProjectCheck
 
         var absolute = Path.GetFullPath(Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar)));
         var prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
-        if (!absolute.StartsWith(prefix, StringComparison.Ordinal))
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!absolute.StartsWith(prefix, comparison))
             throw new AssetCatalogException($"res:// 路径跳出了工程目录：{resPath}");
         return absolute;
     }

@@ -13,7 +13,7 @@ public sealed class AsyncAssetLoader : IModule, ITickable
 {
     private readonly GodotAssetLoader _assets;
     private readonly Dictionary<string, List<IAsyncLoadHandle>> _pending = new(StringComparer.Ordinal);
-    private readonly List<string> _done = new();
+    private readonly List<FinishedEntry> _finished = new();
     private readonly Godot.Collections.Array _progress = new();
 
     public AsyncAssetLoader(GodotAssetLoader assets)
@@ -56,7 +56,7 @@ public sealed class AsyncAssetLoader : IModule, ITickable
         if (_pending.Count == 0)
             return;
 
-        _done.Clear();
+        _finished.Clear();
         foreach (var (path, handles) in _pending)
         {
             var status = ResourceLoader.LoadThreadedGetStatus(path, _progress);
@@ -70,21 +70,44 @@ public sealed class AsyncAssetLoader : IModule, ITickable
                 case ResourceLoader.ThreadLoadStatus.Loaded:
                     // 取走后台结果，让 Godot 缓存持有实例；随后同步 Load 命中同一实例。
                     var loaded = ResourceLoader.LoadThreadedGet(path);
-                    _done.Add(path);
-                    Complete(path, handles, loaded);
+                    _finished.Add(new FinishedEntry(path, handles, loaded, null));
                     break;
                 default:
-                    _done.Add(path);
-                    foreach (var h in handles)
-                        if (!h.IsCancelled)
-                            h.Fail($"后台加载失败 {status}: {path}");
+                    _finished.Add(new FinishedEntry(path, handles, null, $"后台加载失败 {status}: {path}"));
                     break;
             }
         }
 
-        foreach (var path in _done)
-            _pending.Remove(path);
+        if (_finished.Count == 0)
+            return;
+
+        // 先全部从 _pending 移出再触发 Completed 回调，避免回调内链式 LoadAsync 修改字典抛异常。
+        for (var i = 0; i < _finished.Count; i++)
+            _pending.Remove(_finished[i].Path);
+
+        for (var i = 0; i < _finished.Count; i++)
+        {
+            var item = _finished[i];
+            if (item.Failure == null)
+            {
+                Complete(item.Path, item.Handles, item.Loaded);
+            }
+            else
+            {
+                foreach (var h in item.Handles)
+                    if (!h.IsCancelled)
+                        h.Fail(item.Failure);
+            }
+        }
+
+        _finished.Clear();
     }
+
+    private readonly record struct FinishedEntry(
+        string Path,
+        List<IAsyncLoadHandle> Handles,
+        Resource? Loaded,
+        string? Failure);
 
     public void Init(SlimApp app)
     {

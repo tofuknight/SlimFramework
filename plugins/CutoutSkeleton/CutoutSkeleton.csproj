@@ -8,4 +8,7 @@
     <ProjectReference Include="..\..\src\SlimFramework\SlimFramework.csproj" />
     <ProjectReference Include="..\..\src\SlimFramework.Godot\SlimFramework.Godot.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SlimFramework.Tests" />
+  </ItemGroup>
 </Project>

@@ -16,6 +16,7 @@ public partial class SlimBootstrap : Node
 
     public override void _Ready()
     {
+        ProcessMode = ProcessModeEnum.Always;
         var app = new SlimApp();
         Configure(app);
         app.Init();

@@ -95,8 +95,8 @@ public sealed class AsyncAssetLoader : IModule, ITickable
     {
         foreach (var handles in _pending.Values)
             foreach (var h in handles)
-                if (h is { IsDone: false })
-                    CancelUntyped(h);
+                if (!h.IsDone)
+                    h.Cancel();
         _pending.Clear();
     }
 
@@ -109,7 +109,7 @@ public sealed class AsyncAssetLoader : IModule, ITickable
                 continue;
             try
             {
-                h.Succeed(LoadTyped(h.AssetType, path));
+                h.CompleteFrom(_assets, path);
             }
             catch (Exception ex)
             {
@@ -117,14 +117,6 @@ public sealed class AsyncAssetLoader : IModule, ITickable
             }
         }
     }
-
-    private object LoadTyped(Type type, string path) =>
-        typeof(GodotAssetLoader).GetMethod(nameof(GodotAssetLoader.Load))!
-            .MakeGenericMethod(type)
-            .Invoke(_assets, new object[] { path })!;
-
-    private static void CancelUntyped(IAsyncLoadHandle h) =>
-        h.GetType().GetMethod("Cancel")!.Invoke(h, null);
 
     private static void Validate(string path)
     {

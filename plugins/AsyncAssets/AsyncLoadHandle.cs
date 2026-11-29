@@ -1,3 +1,5 @@
+using SlimFramework.GodotAdapter;
+
 namespace SlimFramework.AsyncAssets;
 
 /// <summary>
@@ -41,11 +43,9 @@ public sealed class AsyncLoadHandle<T> : IAsyncLoadHandle where T : class
             Progress = Math.Clamp(progress, 0f, 0.99f);
     }
 
-    Type IAsyncLoadHandle.AssetType => typeof(T);
-
-    void IAsyncLoadHandle.Succeed(object asset)
+    void IAsyncLoadHandle.CompleteFrom(GodotAssetLoader loader, string path)
     {
-        Asset = (T)asset;
+        Asset = loader.Load<T>(path);
         Finish(null);
     }
 
@@ -64,8 +64,8 @@ internal interface IAsyncLoadHandle
 {
     bool IsDone { get; }
     bool IsCancelled { get; }
-    Type AssetType { get; }
+    void Cancel();
     void SetProgress(float progress);
-    void Succeed(object asset);
+    void CompleteFrom(GodotAssetLoader loader, string path);
     void Fail(string error);
 }

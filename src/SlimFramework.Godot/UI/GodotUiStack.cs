@@ -79,15 +79,24 @@ public sealed class GodotUiStack : IUiStack
         if (string.IsNullOrWhiteSpace(scenePath))
             throw new ArgumentException("场景路径不能为空。", nameof(scenePath));
 
-        PageEntry entry;
+        PageEntry? entry = null;
         if (cache && _cache.Remove(scenePath, out var cached))
         {
-            entry = cached;
-            entry.SubOrder = ++_subOrder;
-            entry.Root.Visible = true;
-            entry.Root.MouseFilter = Control.MouseFilterEnum.Stop;
+            if (GodotObject.IsInstanceValid(cached.Root))
+            {
+                entry = cached;
+                entry.Layer = layer;
+                entry.SubOrder = ++_subOrder;
+                entry.Root.Visible = true;
+                entry.Root.MouseFilter = Control.MouseFilterEnum.Stop;
+            }
+            else
+            {
+                cached.Ticket.Dispose();
+            }
         }
-        else
+
+        if (entry == null)
         {
             var ticket = _assets.LoadTicket<PackedScene>(scenePath);
             var node = ticket.Asset.Instantiate();
@@ -121,11 +130,15 @@ public sealed class GodotUiStack : IUiStack
     private void Close(PageEntry entry)
     {
         _stack.Remove(entry);
-        if (entry.Root is IUiPage page)
-            page.OnClose();
-        PageDismissed?.Invoke(entry.Root);
+        var valid = GodotObject.IsInstanceValid(entry.Root);
+        if (valid)
+        {
+            if (entry.Root is IUiPage page)
+                page.OnClose();
+            PageDismissed?.Invoke(entry.Root);
+        }
 
-        if (entry.Cache && !_cache.ContainsKey(entry.Path))
+        if (valid && entry.Cache && !_cache.ContainsKey(entry.Path))
         {
             entry.Root.Visible = false;
             entry.Root.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -183,7 +196,7 @@ public sealed class GodotUiStack : IUiStack
         public string Path { get; }
         public Control Root { get; }
         public AssetTicket<PackedScene> Ticket { get; }
-        public UiLayer Layer { get; }
+        public UiLayer Layer { get; set; }
         public bool Cache { get; }
         public int SubOrder { get; set; }
     }

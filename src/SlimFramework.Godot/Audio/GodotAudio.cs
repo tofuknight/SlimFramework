@@ -31,8 +31,21 @@ public sealed class GodotAudio : IAudio
         _assets = assets;
     }
 
+    /// <summary>音频宿主节点，在 <see cref="Init"/> 之后可用，供音频插件挂载辅助播放器。</summary>
+    public Node? Host => _host;
+
+    /// <summary>当前由 <see cref="PlayMusic"/> 直接播放的曲目路径。</summary>
+    public string? CurrentMusicPath => _musicPath;
+
+    /// <summary><see cref="PlayMusic"/> 切换到新曲目并开始播放后触发。没有订阅者时行为不变。</summary>
+    public event Action<string>? MusicPlayed;
+
+    /// <summary><see cref="StopMusic"/> 停止当前直接播放的曲目后触发。没有订阅者时行为不变。</summary>
+    public event Action? MusicStopped;
+
     public void Init(SlimApp app)
     {
+        _shuttingDown = false;
         EnsureBuses();
         ApplyVolumes();
         _host = new Node { Name = "SlimAudio", ProcessMode = Node.ProcessModeEnum.Always };
@@ -89,14 +102,17 @@ public sealed class GodotAudio : IAudio
         if (_musicPath == path && _music!.Playing)
             return;
 
-        StopMusic();
+        StopMusicInternal(notify: false);
         var stream = _assets.Load<AudioStream>(path);
         _musicPath = path;
         _music!.Stream = stream;
         _music.Play();
+        MusicPlayed?.Invoke(path);
     }
 
-    public void StopMusic()
+    public void StopMusic() => StopMusicInternal(notify: true);
+
+    private void StopMusicInternal(bool notify)
     {
         if (_music != null)
         {
@@ -108,6 +124,8 @@ public sealed class GodotAudio : IAudio
             return;
         _assets.Release(_musicPath);
         _musicPath = null;
+        if (notify)
+            MusicStopped?.Invoke();
     }
 
     public void PlaySfx(string path) => PlayOneShot(path, BusSfx);

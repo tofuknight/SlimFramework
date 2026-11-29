@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SlimFramework.MusicCrossfade</RootNamespace>
+    <Description>可选 BGM 交叉淡化与淡出。由游戏 Use，不进 SlimBootstrap 默认列表。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SlimFramework\SlimFramework.csproj" />
+    <ProjectReference Include="..\..\src\SlimFramework.Godot\SlimFramework.Godot.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SlimFramework.Tests" />
+  </ItemGroup>
+</Project>

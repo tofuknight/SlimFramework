@@ -29,7 +29,7 @@ Luban 运行时在 `External/Luban`，命名空间 `Luban`（`ByteBuf`、`BeanBa
 - `IAssetLoader`（`Load<T>` / `Release`）、`ResourceCatalog`、`ResourceRefEntry`、`ResourceRefLoader`
 - `TableFiles.FromReader`、`TableFiles.FromDirectory`
 - `IAudio`、`AudioBus`（`Music` / `Sfx` / `Ui`）、`AudioPreferences`
-- `IUiStack`（`Open` / `CloseTop`）、`UiLayer`
+- `IUiStack`（`Open` / `OpenWithArgs<TArgs>` / `CloseTop` / `CloseAll`）、`UiLayer`
 
 与引擎无关的新服务可以放 `src/SlimFramework/<Area>/`，实现 `IModule`。游戏要调用的能力先有核心接口。已有扩展点是：`ISaveContributor`、`ISaveStore`、`ISaveMigrator`、`ITextStore`、`IAssetLoader`、`IFlowState`、`IPauseSink`、`IEvent`、`ITickable`。引擎相关的实现放 `src/SlimFramework.Godot`。玩法实现放游戏工程，不要把玩法类型写进核心。
 
@@ -63,7 +63,7 @@ Godot 入口怎么把下面这些能力挂上，看架构文档「全局能力�
 
 ### UI
 
-`IUiStack` 只有 `Open`、`CloseTop`、`OpenCount`。`UiLayer` 只影响绘制，不决定关闭顺序。没有 `OnCovered` / `OnRevealed`。点页面矩形外不会 `CloseTop`。
+`IUiStack` 只有 `Open`、`OpenWithArgs<TArgs>`、`CloseTop`、`CloseAll`、`OpenCount`。`UiLayer` 只影响绘制，不决定关闭顺序。没有 `OnCovered` / `OnRevealed`。点页面矩形外不会 `CloseTop`。
 
 ### 音频
 

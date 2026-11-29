@@ -13,7 +13,7 @@ tools/Slim.AssetCatalogTool → SlimFramework.Contracts, SlimFramework
 plugins/*           → SlimFramework (+ optional SlimFramework.Godot)
 ```
 
-`plugins/ClickOutsideClose` closes the top page when the pointer presses outside that page's rectangle. Games `Use` it after `base.Configure`. `SlimBootstrap.Configure` does not. `samples/SlimFramework.Demo` must not reference it. Hooks are `GodotUiStack.PagePresented` and `PageDismissed`; with no subscriber, open and close stay as they are. Optional plugins are ClickOutsideClose, AsyncAssets, UiLifecycle, CutoutSkeleton, and MusicCrossfade; the map is `docs/architecture.md`「全局能力地图」.
+`plugins/ClickOutsideClose` closes the top page when the pointer presses outside that page's rectangle. Games `Use` it after `base.Configure`. `SlimBootstrap.Configure` does not. `samples/SlimFramework.Demo` must not reference it. Hooks are `GodotUiStack.PagePresented` and `PageDismissed`; with no subscriber, open and close stay as they are. Optional plugins are ClickOutsideClose, AsyncAssets, UiLifecycle, CutoutSkeleton, MusicCrossfade, Scheduler, NodePool, and SceneTransition; the map is `docs/architecture.md`「全局能力地图」.
 
 `plugins/CutoutSkeleton` is an opt-in Godot `Skeleton2D` / `Bone2D` cutout rig: a slot is a `Sprite2D` or a skinned `Polygon2D`, slot swap only changes the texture, clips stay on one `AnimationPlayer`, and an optional sine writes only the bones the caller names (with optional per-bone rotation scales and local `Scale.X` foreshortening). Multiple rigs share one deferred sine write per frame and respect `Root.CanProcess()`. `SetUniformScale` keeps the sign of root scale Y. It does not know species or game rules. `samples/CutoutSkeletonDemo` owns the open-ocean fish mapping and the watch-only combat scene. Do not put that mapping or those rules in the plugin, in core, or in `samples/DemoGame`. `SlimBootstrap.Configure` does not `Use` it.
 
@@ -96,7 +96,7 @@ tools/Slim.SaveTool            只依赖契约的存档信封工具
 tools/Slim.AssetCatalogTool    资源清单 → ResourceRefCatalog 字节 + DisplayKey 常量类
 tools/Luban/generate.sh        用锁定的 Luban CLI 生成表
 third_party/Luban              Luban 4.12.0 CLI 压缩包和校验
-plugins/                       可选插件（ClickOutsideClose、AsyncAssets、UiLifecycle、CutoutSkeleton、MusicCrossfade）。游戏 Use，不进 SlimBootstrap 默认列表
+plugins/                       可选插件（ClickOutsideClose、AsyncAssets、UiLifecycle、CutoutSkeleton、MusicCrossfade、Scheduler、NodePool、SceneTransition）。游戏 Use，不进 SlimBootstrap 默认列表
 tests/SlimFramework.Tests      核心、契约、工具与无头插件内核单元测试（dotnet test）
 docs/                          分层、扩展规则、缺口、Luban、Protobuf
 AGENTS.md                      改哪一块先读哪一块的 DOMAIN.md

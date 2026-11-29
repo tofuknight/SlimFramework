@@ -20,5 +20,8 @@
     <ProjectReference Include="..\..\tools\Slim.AssetCatalogTool\Slim.AssetCatalogTool.csproj" />
     <ProjectReference Include="..\..\plugins\MusicCrossfade\MusicCrossfade.csproj" />
     <ProjectReference Include="..\..\plugins\CutoutSkeleton\CutoutSkeleton.csproj" />
+    <ProjectReference Include="..\..\plugins\Scheduler\Scheduler.csproj" />
+    <ProjectReference Include="..\..\plugins\NodePool\NodePool.csproj" />
+    <ProjectReference Include="..\..\plugins\SceneTransition\SceneTransition.csproj" />
   </ItemGroup>
 </Project>

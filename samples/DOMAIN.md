@@ -50,7 +50,7 @@
 - `Assets/resource_refs.json` 归这个样例。`resource_refs.bytes` 和 `AssetKeys.cs` 由 `tools/Slim.AssetCatalogTool` 生成后提交。改清单后要重新生成。玩法代码使用 `AssetKeys`，不写 `res://` 路径。
 - 手写示例表不要生成进 `src/SlimFramework`。`AdapterSmoke` 读的 `res://Config` 与 `Fixtures/tbitem.bytes` 是同一份手写表。
 - `EmptyGame` 不进解决方案，不在本仓库构建。
-- 插件由游戏 `Use`。`SlimBootstrap` 的默认列表不含 `ClickOutsideClose`、`AsyncAssets`、`UiLifecycle`、`CutoutSkeleton`、`MusicCrossfade`。
+- 插件由游戏 `Use`。`SlimBootstrap` 的默认列表不含 `ClickOutsideClose`、`AsyncAssets`、`UiLifecycle`、`CutoutSkeleton`、`MusicCrossfade`、`Scheduler`、`NodePool`、`SceneTransition`。
 - 样例程序集外可见的名字仍用英文 PascalCase。注释和文档用中文。
 
 ## 怎么验证

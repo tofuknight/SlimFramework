@@ -136,7 +136,7 @@ Demo 只证明框架。关卡、剧情、正式 UI 皮肤、玩法系统不进 `
 
 核心类型：`SlimApp`、`IModule`、`ITickable`、`IPlugin`、`TickList`、`EventBus`、`IEvent`、`FlowMachine`、`IFlowState`、`IPauseSink`、`SaveService`、`ISaveContributor`、`ISaveStore`、`ISaveMigrator`、`MemorySaveStore`、`PreferenceStore`、`ITextStore`、`ResourceCatalog`、`IAssetLoader`、`TableFiles`、`IAudio`、`AudioPreferences`、`IUiStack`、`UiLayer`、`AudioBus`。
 
-适配类型：`SlimBootstrap`、`GodotAssetLoader`、`GodotAudio`、`GodotUiStack`、`IUiPage`、`UiPage`、`NodeSingleton<T>`、`GodotUserSaveStore`、`GodotUserTextStore`、`GodotTableFiles`、`GodotPauseSink`。其中 `SlimBootstrap` 和 `UiPage` 的编译位置见 [extension-rules.md](extension-rules.md)。`GodotUiStack` 另有可选事件 `PagePresented` / `PageDismissed`，`GodotAudio` 另有只读 `Host` / `CurrentMusicPath` 与可选事件 `MusicPlayed` / `MusicStopped`；没有订阅者时，打开、关闭与直接切歌均不变。插件边界见 [extension-rules.md](extension-rules.md)。
+适配类型：`SlimBootstrap`、`GodotAssetLoader`、`GodotAudio`、`GodotUiStack`、`IUiPage`、`IUiPage<TArgs>`、`UiPage`、`NodeSingleton<T>`、`GodotUserSaveStore`、`GodotUserTextStore`、`GodotTableFiles`、`GodotPauseSink`。其中 `SlimBootstrap` 和 `UiPage` 的编译位置见 [extension-rules.md](extension-rules.md)。`GodotUiStack` 另有可选事件 `PagePresented` / `PageDismissed`，`GodotAudio` 另有只读 `Host` / `CurrentMusicPath` 与可选事件 `MusicPlayed` / `MusicStopped`；没有订阅者时，打开、关闭与直接切歌均不变。插件边界见 [extension-rules.md](extension-rules.md)。
 
 `SlimApp` 是组合根。`Add` 在 `Init` 之前，关闭顺序相反。`Use` 在 `Init` 之前。`TickFrame` 驱动每个 `ITickable`。`SlimApp.Current` 只由 `SlimApp.Mount` 设置。每种具体类型、每个框架接口（`IAudio`、`IUiStack`、`IAssetLoader` 等）只有一个实例。`IModule` / `ITickable` 不是服务键。模块在主线程用，内部不加锁。
 
@@ -177,15 +177,15 @@ public partial class GameRoot : SlimBootstrap
 | 偏好 | `PreferenceStore` | `PreferenceStore` + `GodotUserTextStore` | 文本 `user://prefs.json`（`GodotUserTextStore.DefaultRelativePath`）。`ITextStore` 不单独注册 |
 | 流程 | `FlowMachine` | `FlowMachine` + `GodotPauseSink` | 暂停写到 `SceneTree.Paused`。`IPauseSink` 不单独注册。切换时经 `Events` 发布 `FlowChanged` |
 | 音频 | `IAudio` | `GodotAudio` | `Music` / `Sfx` / `Ui`。也可 `Get<GodotAudio>()` |
-| UI 栈 | `IUiStack` | `GodotUiStack` | `Open` / `CloseTop`。也可 `Get<GodotUiStack>()`。`PagePresented` / `PageDismissed` 没有订阅者时，打开和关闭不变 |
+| UI 栈 | `IUiStack` | `GodotUiStack` | `Open` / `OpenWithArgs<TArgs>` / `CloseTop` / `CloseAll`。也可 `Get<GodotUiStack>()`。`PagePresented` / `PageDismissed` 没有订阅者时，打开和关闭不变 |
 | 事件 | `SlimApp.Events` | `EventBus` | 不走 `Add`，也不是 `Get<EventBus>()`。`Subscribe<T>` / `Publish<T>`，载荷实现 `IEvent` |
 | 音量套用 | `AudioPreferences.Apply` | 静态方法 | `_Ready` 在 `Init` 之后、`Mount` 之前调用。读 `PreferenceStore` 的 `audio.music` / `audio.sfx` / `audio.ui`，写到 `IAudio`。缺键或解析失败保持当前音量，不写回偏好 |
 
 ### 插件可选
 
-游戏在 `GameRoot.Configure` 里、`base.Configure` 之后 `Use`。禁止把这些插件写进 `SlimBootstrap.Configure` 的默认列表。`plugins/` 当前包含下面五个。`samples/SlimFramework.Demo` 的 `DemoPlugin`（`Id` 为 `demo`）是无头用法样例，不在此表，也不进默认列表。
+游戏在 `GameRoot.Configure` 里、`base.Configure` 之后 `Use`。禁止把这些插件写进 `SlimBootstrap.Configure` 的默认列表。`plugins/` 当前包含下面八个。`samples/SlimFramework.Demo` 的 `DemoPlugin`（`Id` 为 `demo`）是无头用法样例，不在此表，也不进默认列表。
 
-没 `Use` 的插件不改变核心行为：资源仍是同步 `Load` / `Release`，页面仍只有打开和关闭，点在页面矩形外不会 `CloseTop`，BGM 仍是直接切换，场景里也不会多出剪影骨架。
+没 `Use` 的插件不改变核心行为：资源仍是同步 `Load` / `Release`，页面仍只有打开和关闭，点在页面矩形外不会 `CloseTop`，BGM 仍是直接切换，场景里也不会多出剪影骨架、定时调度、节点池或切场遮罩。
 
 | 插件 | Id | 程序集路径 | 提供什么 | 取用方式 |
 | --- | --- | --- | --- | --- |
@@ -194,6 +194,9 @@ public partial class GameRoot : SlimBootstrap
 | `UiLifecyclePlugin` | `ui-lifecycle` | `plugins/UiLifecycle/UiLifecycle.csproj` | 页面被盖住 / 重新成为栈顶时 `IUiPageLifecycle.OnCovered` / `OnRevealed`。栈顶按打开顺序，与 `CloseTop` 一致 | `app.Use(new UiLifecyclePlugin())`。`Get<UiLifecycleModule>()`。页面可选实现 `IUiPageLifecycle`。需要已经 `Add` 的 `GodotUiStack` |
 | `CutoutSkeletonPlugin` | `cutout-skeleton` | `plugins/CutoutSkeleton/CutoutSkeleton.csproj` | Godot 内置 `Skeleton2D` / `Bone2D` 剪影。槽位为 `Sprite2D` 或蒙皮 `Polygon2D`，换装只改贴图。共用一台 `AnimationPlayer`。可选正弦只写调用方点名的骨骼旋转（支持逐骨振幅与局部 `Scale.X` 缩短），多套骨架每帧合为一次延迟补写并尊重 `Root.CanProcess()`。`SetUniformScale` 保留根节点 `Scale.Y` 符号 | `app.Use(new CutoutSkeletonPlugin())`。`Get<CutoutSkeletonModule>()`，再 `Attach`。不依赖其它已 `Add` 的服务。物种和档位留在游戏 |
 | `MusicCrossfadePlugin` | `music-crossfade` | `plugins/MusicCrossfade/MusicCrossfade.csproj` | 在 `GodotAudio.Host` 下以双轨 `AudioStreamPlayer`（走 Music 总线）做等功率 BGM 交叉淡化与淡出 | `app.Use(new MusicCrossfadePlugin())`。`Get<MusicCrossfadeModule>()`，调用 `CrossfadeTo` / `FadeOut` / `StopImmediate`。需要已经 `Add` 的 `GodotAudio` 与 `GodotAssetLoader` |
+| `SchedulerPlugin` | `scheduler` | `plugins/Scheduler/Scheduler.csproj` | 纯 C#（无 Godot 依赖）帧驱动定时器 `After` / `Every` / `CancelAll`，自动感知 `FlowMachine.IsPaused`（可按任务 `ignorePause`） | `app.Use(new SchedulerPlugin())`。`Get<SchedulerModule>()`。不依赖其它已 `Add` 的服务 |
+| `NodePoolPlugin` | `node-pool` | `plugins/NodePool/NodePool.csproj` | 按场景路径复用 `PackedScene` 节点（`Prewarm` / `Rent<T>` / `Return` / `Clear`），共享单份 `AssetTicket`，可选 `IPoolable` 回调 | `app.Use(new NodePoolPlugin())`。`Get<NodePoolModule>()`。需要已经 `Add` 的 `GodotAssetLoader` |
+| `SceneTransitionPlugin` | `scene-transition` | `plugins/SceneTransition/SceneTransition.csproj` | 顶层 `CanvasLayer`（`Layer = 1024`）防重入淡出切场淡入，可选切场时调用 `IUiStack.CloseAll` 与前后回调 | `app.Use(new SceneTransitionPlugin())`。`Get<SceneTransitionModule>()`，调用 `TransitionTo`。`Init` 时主循环须为 `SceneTree` |
 
 ### 明确不进框架
 

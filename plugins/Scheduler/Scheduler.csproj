@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>SlimFramework.Scheduler</RootNamespace>
+    <Description>可选纯 C# 帧驱动定时器与周期调度。由游戏 Use，不进 SlimBootstrap 默认列表。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SlimFramework\SlimFramework.csproj" />
+  </ItemGroup>
+</Project>

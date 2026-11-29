@@ -17,6 +17,7 @@ public sealed class SaveService : IModule
     private readonly Dictionary<string, ISaveContributor> _contributors = new(StringComparer.Ordinal);
     private readonly Dictionary<int, ISaveMigrator> _migrators = new();
     private int _formatVersion = DefaultFormatVersion;
+    private int _maxSlots = 100;
 
     public SaveService(ISaveStore store)
     {
@@ -36,7 +37,16 @@ public sealed class SaveService : IModule
         }
     }
 
-    public int MaxSlots { get; set; } = 100;
+    public int MaxSlots
+    {
+        get => _maxSlots;
+        set
+        {
+            if (value < 1)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "MaxSlots 必须 >= 1。");
+            _maxSlots = value;
+        }
+    }
 
     public string CurrentDisplayName { get; private set; } = "";
 

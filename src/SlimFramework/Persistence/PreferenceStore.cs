@@ -37,7 +37,7 @@ public sealed class PreferenceStore : IModule
             if (parsed == null)
                 return;
             foreach (var pair in parsed)
-                _values[pair.Key] = pair.Value;
+                _values[pair.Key] = pair.Value ?? "";
         }
         catch (JsonException)
         {

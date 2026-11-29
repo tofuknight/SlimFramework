@@ -143,5 +143,7 @@ public sealed class SaveServiceTests
         Assert.False(service.SlotExists(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => service.Save(-1, "bad"));
         Assert.Throws<ArgumentOutOfRangeException>(() => service.Save(4, "bad"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => service.MaxSlots = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => service.MaxSlots = -3);
     }
 }

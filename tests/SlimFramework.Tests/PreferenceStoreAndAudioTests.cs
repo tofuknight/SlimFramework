@@ -52,6 +52,11 @@ public sealed class PreferenceStoreAndAudioTests
         Assert.True(reloaded.GetBool("vsync"));
         Assert.Equal(1.25f, reloaded.GetFloat("gamma"), 4);
 
+        textStore.Write("""{"nullKey": null, "ok": "yes"}""");
+        reloaded.Load();
+        Assert.Equal("", reloaded.Get("nullKey", "fallback"));
+        Assert.Equal("yes", reloaded.Get("ok"));
+
         textStore.Write("{not valid json");
         reloaded.Load();
         Assert.Equal(0, reloaded.GetInt("fps"));

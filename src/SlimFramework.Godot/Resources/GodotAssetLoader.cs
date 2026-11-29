@@ -12,16 +12,22 @@ public sealed class GodotAssetLoader : IAssetLoader, IModule
         Validate(path);
         if (_entries.TryGetValue(path, out var existing))
         {
-            if (existing.Asset is not T typed)
-                throw new InvalidOperationException($"资源类型与 {typeof(T).Name} 不符: {path}");
-            existing.RefCount++;
-            return typed;
+            if (GodotObject.IsInstanceValid(existing.Asset))
+            {
+                if (existing.Asset is not T typed)
+                    throw new InvalidOperationException($"资源类型与 {typeof(T).Name} 不符: {path}");
+                existing.RefCount++;
+                return typed;
+            }
+
+            _entries.Remove(path);
         }
 
         if (!ResourceLoader.Exists(path))
             throw new FileNotFoundException($"资源不存在: {path}", path);
 
-        var loaded = ResourceLoader.Load(path);
+        var loaded = ResourceLoader.Load(path)
+            ?? throw new InvalidOperationException($"资源加载返回空: {path}");
         if (loaded is not T created)
             throw new InvalidOperationException($"资源类型与 {typeof(T).Name} 不符: {path}");
 

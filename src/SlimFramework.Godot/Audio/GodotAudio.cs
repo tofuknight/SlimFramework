@@ -14,7 +14,7 @@ public sealed class GodotAudio : IAudio
     private readonly Node _parent;
     private readonly GodotAssetLoader _assets;
     private readonly Stack<AudioStreamPlayer> _pool = new();
-    private readonly List<AssetTicket<AudioStream>> _liveOneShots = new();
+    private readonly List<LiveOneShot> _liveOneShots = new();
     private Node? _host;
     private AudioStreamPlayer? _music;
     private string? _musicPath;
@@ -58,13 +58,29 @@ public sealed class GodotAudio : IAudio
     {
         _shuttingDown = true;
         StopMusic();
-        foreach (var ticket in _liveOneShots.ToArray())
-            ticket.Dispose();
+        foreach (var live in _liveOneShots.ToArray())
+        {
+            if (GodotObject.IsInstanceValid(live.Player))
+            {
+                live.Player.Stop();
+                live.Player.Stream = null;
+            }
+
+            live.Ticket.Dispose();
+        }
         _liveOneShots.Clear();
+        while (_pool.Count > 0)
+        {
+            var pooled = _pool.Pop();
+            if (GodotObject.IsInstanceValid(pooled))
+            {
+                pooled.Stop();
+                pooled.Stream = null;
+            }
+        }
         _host?.QueueFree();
         _host = null;
         _music = null;
-        _pool.Clear();
     }
 
     public void SetVolume(AudioBus bus, float linear01)
@@ -102,10 +118,14 @@ public sealed class GodotAudio : IAudio
         if (_musicPath == path && _music!.Playing)
             return;
 
-        StopMusicInternal(notify: false);
+        // 先加载新资源；若路径缺失或类型不符，保持旧 BGM 不受影响。
         var stream = _assets.Load<AudioStream>(path);
+        var previousPath = _musicPath;
+        _music!.Stop();
+        _music.Stream = stream;
         _musicPath = path;
-        _music!.Stream = stream;
+        if (previousPath != null)
+            _assets.Release(previousPath);
         _music.Play();
         MusicPlayed?.Invoke(path);
     }
@@ -136,8 +156,9 @@ public sealed class GodotAudio : IAudio
     {
         EnsureHost();
         var ticket = _assets.LoadTicket<AudioStream>(path);
-        _liveOneShots.Add(ticket);
         var player = Rent();
+        var live = new LiveOneShot(player, ticket);
+        _liveOneShots.Add(live);
         player.Bus = bus;
         player.Stream = ticket.Asset;
         player.Finished += OnFinished;
@@ -149,10 +170,22 @@ public sealed class GodotAudio : IAudio
             if (_shuttingDown || !GodotObject.IsInstanceValid(player))
                 return;
             player.Finished -= OnFinished;
-            _liveOneShots.Remove(ticket);
+            _liveOneShots.Remove(live);
             ticket.Dispose();
             Return(player);
         }
+    }
+
+    private sealed class LiveOneShot
+    {
+        public LiveOneShot(AudioStreamPlayer player, AssetTicket<AudioStream> ticket)
+        {
+            Player = player;
+            Ticket = ticket;
+        }
+
+        public AudioStreamPlayer Player { get; }
+        public AssetTicket<AudioStream> Ticket { get; }
     }
 
     private void EnsureHost()

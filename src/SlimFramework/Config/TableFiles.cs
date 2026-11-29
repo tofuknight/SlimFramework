@@ -29,6 +29,12 @@ public static class TableFiles
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         return FromReader(name =>
         {
+            if (string.IsNullOrWhiteSpace(name)
+                || name.Contains('/')
+                || name.Contains('\\')
+                || name.Contains("..", StringComparison.Ordinal))
+                throw new ArgumentException($"表名非法: {name}", nameof(name));
+
             var path = Path.Combine(directory, name + ".bytes");
             if (!File.Exists(path))
                 throw new FileNotFoundException($"找不到配置表 {path}", path);

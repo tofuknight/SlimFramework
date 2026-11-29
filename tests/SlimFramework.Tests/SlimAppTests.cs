@@ -140,7 +140,7 @@ public sealed class SlimAppTests
     }
 
     [Fact]
-    public void Use_RejectsEmptyPluginId_AndInvokesRegister()
+    public void Use_RejectsEmptyPluginId_AfterInit_AndInvokesRegister()
     {
         var recorder = new OrderRecorder();
         using var app = new SlimApp();
@@ -150,6 +150,34 @@ public sealed class SlimAppTests
 
         app.Use(new TestPlugin("ok", a => a.Add(new SecondaryModule(recorder))));
         Assert.True(app.TryGet<SecondaryModule>(out _));
+
+        app.Init();
+        Assert.Throws<InvalidOperationException>(() => app.Use(new TestPlugin("late", _ => { })));
+    }
+
+    private sealed class FailingInitModule : IModule
+    {
+        public void Init(SlimApp app) => throw new InvalidOperationException("boom");
+        public void Shutdown() { }
+    }
+
+    [Fact]
+    public void Init_RollsBackPreviousModulesAndClearsEventsOnFailure()
+    {
+        var recorder = new OrderRecorder();
+        using var app = new SlimApp();
+        app.Add(new GreeterModule("first", recorder));
+        app.Add(new SecondaryModule(recorder));
+        app.Add(new FailingInitModule());
+
+        var received = 0;
+        app.Events.Subscribe<PingEvent>(e => received += e.Value);
+
+        Assert.Throws<InvalidOperationException>(() => app.Init());
+        Assert.Equal(new[] { "init:first", "init:secondary", "shutdown:secondary", "shutdown:first" }, recorder.Log);
+
+        app.Events.Publish(new PingEvent(1));
+        Assert.Equal(0, received);
     }
 
     [Fact]

@@ -35,7 +35,9 @@ public sealed class FlowMachine : IModule
         _current?.Exit();
         _current = next;
         next.Enter(_app);
-        _app.Events.Publish(new FlowChanged(from, id, IsPaused));
+        // 若 Enter 内部同步重入触发了新跳转，不再发布过期的外层 FlowChanged。
+        if (ReferenceEquals(_current, next))
+            _app.Events.Publish(new FlowChanged(from, id, IsPaused));
     }
 
     public void Pause()

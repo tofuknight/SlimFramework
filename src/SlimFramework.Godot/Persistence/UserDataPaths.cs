@@ -9,9 +9,19 @@ public static class UserDataPaths
             throw new ArgumentException("相对路径不能为空。", nameof(relativePath));
 
         var text = relativePath.Replace('\\', '/').Trim();
-        if (text.StartsWith("user://", StringComparison.Ordinal))
-            return text.EndsWith('/') ? text.TrimEnd('/') : text;
+        var body = text.StartsWith("user://", StringComparison.Ordinal)
+            ? text["user://".Length..].Trim('/')
+            : text.TrimStart('/');
 
-        return "user://" + text.TrimStart('/');
+        if (body.Length == 0)
+            throw new ArgumentException("相对路径不能为空。", nameof(relativePath));
+
+        foreach (var segment in body.Split('/'))
+        {
+            if (segment == "..")
+                throw new ArgumentException($"路径不允许包含向上穿越段 '..': {relativePath}", nameof(relativePath));
+        }
+
+        return "user://" + body;
     }
 }

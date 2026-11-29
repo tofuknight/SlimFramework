@@ -17,14 +17,14 @@ internal static class AtomicUserFile
             Directory.CreateDirectory(parent);
 
         var temp = destination + ".tmp";
-        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            stream.Write(payload, 0, payload.Length);
-            stream.Flush(flushToDisk: true);
-        }
-
         try
         {
+            using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                stream.Write(payload, 0, payload.Length);
+                stream.Flush(flushToDisk: true);
+            }
+
             File.Move(temp, destination, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

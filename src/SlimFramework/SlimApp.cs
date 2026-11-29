@@ -51,6 +51,8 @@ public sealed class SlimApp : IDisposable
     public SlimApp Use(IPlugin plugin)
     {
         ArgumentNullException.ThrowIfNull(plugin);
+        if (_initialized)
+            throw new InvalidOperationException("Init 之后不能再 Use 插件。请在 Init 前注册。");
         if (string.IsNullOrWhiteSpace(plugin.Id))
             throw new ArgumentException("插件 Id 不能为空。", nameof(plugin));
         plugin.Register(this);
@@ -81,9 +83,20 @@ public sealed class SlimApp : IDisposable
         if (_initialized)
             return;
 
-        foreach (var module in _modules)
-            module.Init(this);
-        _initialized = true;
+        var initializedCount = 0;
+        try
+        {
+            for (; initializedCount < _modules.Count; initializedCount++)
+                _modules[initializedCount].Init(this);
+            _initialized = true;
+        }
+        catch
+        {
+            for (var i = initializedCount - 1; i >= 0; i--)
+                _modules[i].Shutdown();
+            Events.Clear();
+            throw;
+        }
     }
 
     public void TickFrame(double delta) => _tick.Tick(delta);

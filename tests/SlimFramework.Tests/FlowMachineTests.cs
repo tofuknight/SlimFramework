@@ -64,6 +64,44 @@ public sealed class FlowMachineTests
         Assert.Equal(new FlowChanged("play", "play", false), events[3]);
     }
 
+    private sealed class RedirectingState : IFlowState
+    {
+        private readonly string _nextId;
+
+        public RedirectingState(string id, string nextId)
+        {
+            Id = id;
+            _nextId = nextId;
+        }
+
+        public string Id { get; }
+
+        public void Enter(SlimApp app) => app.Get<FlowMachine>().GoTo(_nextId);
+
+        public void Exit() { }
+    }
+
+    [Fact]
+    public void GoTo_ReentrantRedirectInEnter_DoesNotPublishStaleOuterEvent()
+    {
+        var log = new List<string>();
+        var events = new List<FlowChanged>();
+        var flow = new FlowMachine();
+        flow.Register(new RedirectingState("boot", "play"));
+        flow.Register(new RecordingState("play", log));
+
+        using var app = new SlimApp();
+        app.Add(flow);
+        app.Events.Subscribe<FlowChanged>(e => events.Add(e));
+        app.Init();
+
+        flow.GoTo("boot");
+
+        Assert.Equal("play", flow.CurrentId);
+        Assert.Single(events);
+        Assert.Equal(new FlowChanged("boot", "play", false), events[0]);
+    }
+
     [Fact]
     public void Shutdown_ResetsPauseState()
     {

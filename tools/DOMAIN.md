@@ -16,7 +16,7 @@
 
 `Slim.AssetCatalogTool` 引用 `SlimFramework.Contracts` 和 `SlimFramework`。引用框架是为了调用 `ResourceCatalog.Parse`，让清单校验和运行时是同一套规则。它不引用 Godot 适配：`--project` 只读工程目录里的文件。
 
-新的改字节 CLI 放 `tools/`，引用 `SlimFramework.Contracts`。不需要 Godot 时才可以再引用 `SlimFramework`。禁止引用 `SlimFramework.Godot`、`plugins/`、`samples/`、任何游戏。`tools/Directory.Build.targets` 的 `GuardToolDoesNotReferenceGame` 拦住路径里带 `sample` / `demogame` 的 `ProjectReference`。它不看适配层路径；引用 `SlimFramework.Godot` 仍然禁止。
+新的改字节 CLI 放 `tools/`，引用 `SlimFramework.Contracts`。不需要 Godot 时才可以再引用 `SlimFramework`。禁止引用 `SlimFramework.Godot`、`plugins/`、`samples/`、任何游戏。`tools/Directory.Build.targets` 的 `GuardToolDoesNotReferenceGame` 拦住路径里带 `sample` / `demogame` / `plugin` / `slimframework.godot` 的 `ProjectReference`。其余情况仍然禁止。
 
 禁止把 `outputCodeDir` / `outputDataDir` 指到 `src/SlimFramework`。游戏不得自带另一份 Luban CLI。
 
@@ -75,7 +75,7 @@ dotnet run --project tools/Slim.AssetCatalogTool -- generate samples/DemoGame/As
 tools/Luban/generate.sh
 ```
 
-这次调用核对压缩包并打印用法，不生成表。仓库没有 `dotnet test`。升级运行时或 pin 时再跑 `dotnet run --project samples/SlimFramework.Demo.Runner`。
+这次调用核对压缩包并打印用法，不生成表。`Slim.AssetCatalogTool` 的清单解析、确定性输出和标识符校验另由 `dotnet test tests/SlimFramework.Tests/SlimFramework.Tests.csproj -c Release` 覆盖。升级运行时或 pin 时再跑 `dotnet run --project samples/SlimFramework.Demo.Runner`。
 
 ## 常见写错
 

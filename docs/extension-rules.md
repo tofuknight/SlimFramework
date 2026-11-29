@@ -69,10 +69,10 @@ public sealed class ExamplePlugin : IPlugin
 
 | 功能 | 落点 |
 | --- | --- |
-| 异步加载、分帧卸载 | 插件。禁止扩成资源管线或 DI |
-| BGM 交叉淡化 | 插件。`IAudio` 现有的 `PlayMusic` / `StopMusic` 保持直接切换，除非钩子 PR 写明未挂插件时行为不变 |
+| 异步加载、分帧卸载 | `plugins/AsyncAssets`。禁止扩成资源管线或 DI |
+| BGM 交叉淡化 | `plugins/MusicCrossfade`。`IAudio` 现有的 `PlayMusic` / `StopMusic` 保持直接切换；适配层钩子是 `GodotAudio.Host` / `CurrentMusicPath` / `MusicPlayed` / `MusicStopped`，没有订阅者时行为不变 |
 | 点外部关闭 | `plugins/ClickOutsideClose`。行为在插件里，关闭调用已有的 `IUiStack.CloseTop`。适配层钩子是 `GodotUiStack.PagePresented` / `PageDismissed`（参数为 `Control`）。没有订阅者时，打开和关闭与未挂该插件时相同。 |
-| 更完整的 UI 生命周期 | 插件。核心侧页面生命周期只有 `IUiPage.OnOpen` / `OnClose` |
+| 更完整的 UI 生命周期 | `plugins/UiLifecycle`。核心侧页面生命周期只有 `IUiPage.OnOpen` / `OnClose` |
 
 明确不进仓库的膨胀项见 [gap-backlog.md](gap-backlog.md)。
 

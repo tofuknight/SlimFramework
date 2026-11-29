@@ -41,9 +41,9 @@ Framework、Plugins、Tools 禁止引用 Game。包括 `DemoGame` 和以后任�
 
 | Target | 文件 | 失败条件 |
 | --- | --- | --- |
-| `GuardFrameworkDoesNotReferenceGame` | `src/Directory.Build.targets` | `ProjectReference` 路径小写后含 `sample` 或 `demogame` |
-| `GuardPluginDoesNotReferenceGame` | `plugins/Directory.Build.targets` | 同上 |
-| `GuardToolDoesNotReferenceGame` | `tools/Directory.Build.targets` | 同上 |
+| `GuardFrameworkDoesNotReferenceGame` | `src/Directory.Build.targets` | `ProjectReference` 路径小写后含 `sample`、`demogame` 或 `plugin` |
+| `GuardPluginDoesNotReferenceGame` | `plugins/Directory.Build.targets` | `ProjectReference` 路径小写后含 `sample` 或 `demogame` |
+| `GuardToolDoesNotReferenceGame` | `tools/Directory.Build.targets` | `ProjectReference` 路径小写后含 `sample`、`demogame`、`plugin` 或 `slimframework.godot` |
 
 时机是 `BeforeTargets="AssignProjectConfiguration"`。失败文本以「依赖方向错误」开头。
 
@@ -60,8 +60,6 @@ Framework、Plugins、Tools 禁止引用 Game。包括 `DemoGame` 和以后任�
 
 - 游戏路径里既没有 `sample` 也没有 `demogame`。要加这种工程，先把三份 targets 的条件改掉。
 - `HintPath` 直接引游戏 DLL。Guard 只看 `ProjectReference`。
-- `src/` 引用 `plugins/`。路径不含那两个子串，Guard 不响。仍然禁止。要机械拦住就在 `GuardFrameworkDoesNotReferenceGame` 里加上 `plugin`，和引用一起进同一个 PR。
-- 工具引用 `SlimFramework.Godot`。现有工具 Guard 不看适配层路径。仍然禁止。
 
 ## DemoGame 双 SDK
 
@@ -138,7 +136,7 @@ Demo 只证明框架。关卡、剧情、正式 UI 皮肤、玩法系统不进 `
 
 核心类型：`SlimApp`、`IModule`、`ITickable`、`IPlugin`、`TickList`、`EventBus`、`IEvent`、`FlowMachine`、`IFlowState`、`IPauseSink`、`SaveService`、`ISaveContributor`、`ISaveStore`、`ISaveMigrator`、`MemorySaveStore`、`PreferenceStore`、`ITextStore`、`ResourceCatalog`、`IAssetLoader`、`TableFiles`、`IAudio`、`AudioPreferences`、`IUiStack`、`UiLayer`、`AudioBus`。
 
-适配类型：`SlimBootstrap`、`GodotAssetLoader`、`GodotAudio`、`GodotUiStack`、`IUiPage`、`UiPage`、`NodeSingleton<T>`、`GodotUserSaveStore`、`GodotUserTextStore`、`GodotTableFiles`、`GodotPauseSink`。其中 `SlimBootstrap` 和 `UiPage` 的编译位置见 [extension-rules.md](extension-rules.md)。`GodotUiStack` 另有可选事件 `PagePresented` / `PageDismissed`。没有订阅者时，打开和关闭不变。点外部关闭插件见 [extension-rules.md](extension-rules.md)。
+适配类型：`SlimBootstrap`、`GodotAssetLoader`、`GodotAudio`、`GodotUiStack`、`IUiPage`、`UiPage`、`NodeSingleton<T>`、`GodotUserSaveStore`、`GodotUserTextStore`、`GodotTableFiles`、`GodotPauseSink`。其中 `SlimBootstrap` 和 `UiPage` 的编译位置见 [extension-rules.md](extension-rules.md)。`GodotUiStack` 另有可选事件 `PagePresented` / `PageDismissed`，`GodotAudio` 另有只读 `Host` / `CurrentMusicPath` 与可选事件 `MusicPlayed` / `MusicStopped`；没有订阅者时，打开、关闭与直接切歌均不变。插件边界见 [extension-rules.md](extension-rules.md)。
 
 `SlimApp` 是组合根。`Add` 在 `Init` 之前，关闭顺序相反。`Use` 在 `Init` 之前。`TickFrame` 驱动每个 `ITickable`。`SlimApp.Current` 只由 `SlimApp.Mount` 设置。每种具体类型、每个框架接口（`IAudio`、`IUiStack`、`IAssetLoader` 等）只有一个实例。`IModule` / `ITickable` 不是服务键。模块在主线程用，内部不加锁。
 
@@ -185,16 +183,17 @@ public partial class GameRoot : SlimBootstrap
 
 ### 插件可选
 
-游戏在 `GameRoot.Configure` 里、`base.Configure` 之后 `Use`。禁止把这些插件写进 `SlimBootstrap.Configure` 的默认列表。`main` 上 `plugins/` 只有下面四个。`samples/SlimFramework.Demo` 的 `DemoPlugin`（`Id` 为 `demo`）是无头用法样例，不在此表，也不进默认列表。
+游戏在 `GameRoot.Configure` 里、`base.Configure` 之后 `Use`。禁止把这些插件写进 `SlimBootstrap.Configure` 的默认列表。`plugins/` 当前包含下面五个。`samples/SlimFramework.Demo` 的 `DemoPlugin`（`Id` 为 `demo`）是无头用法样例，不在此表，也不进默认列表。
 
-没 `Use` 的插件不改变核心行为：资源仍是同步 `Load` / `Release`，页面仍只有打开和关闭，点在页面矩形外不会 `CloseTop`，场景里也不会多出剪影骨架。
+没 `Use` 的插件不改变核心行为：资源仍是同步 `Load` / `Release`，页面仍只有打开和关闭，点在页面矩形外不会 `CloseTop`，BGM 仍是直接切换，场景里也不会多出剪影骨架。
 
 | 插件 | Id | 程序集路径 | 提供什么 | 取用方式 |
 | --- | --- | --- | --- | --- |
 | `ClickOutsideClosePlugin` | `click-outside-close` | `plugins/ClickOutsideClose/ClickOutsideClose.csproj` | 指针在栈顶页面矩形外按下时调用 `IUiStack.CloseTop` | `app.Use(new ClickOutsideClosePlugin())`。需要已经 `Add` 的 `GodotUiStack`。模块是 `internal`，没有 `Get` 键 |
 | `AsyncAssetsPlugin` | `async-assets` | `plugins/AsyncAssets/AsyncAssets.csproj` | 后台加载 `AsyncAssetLoader`，分帧释放 `ReleaseQueue`（默认每帧 8 次） | `app.Use(new AsyncAssetsPlugin())`。`Get<AsyncAssetLoader>()`、`Get<ReleaseQueue>()`。需要已经 `Add` 的 `GodotAssetLoader` |
 | `UiLifecyclePlugin` | `ui-lifecycle` | `plugins/UiLifecycle/UiLifecycle.csproj` | 页面被盖住 / 重新成为栈顶时 `IUiPageLifecycle.OnCovered` / `OnRevealed`。栈顶按打开顺序，与 `CloseTop` 一致 | `app.Use(new UiLifecyclePlugin())`。`Get<UiLifecycleModule>()`。页面可选实现 `IUiPageLifecycle`。需要已经 `Add` 的 `GodotUiStack` |
-| `CutoutSkeletonPlugin` | `cutout-skeleton` | `plugins/CutoutSkeleton/CutoutSkeleton.csproj` | Godot 内置 `Skeleton2D` / `Bone2D` 剪影。槽位是 `Sprite2D`，换装只改贴图。共用一台 `AnimationPlayer`。可选正弦只写调用方点名的骨骼旋转。均匀尺寸只写根节点 `Scale` | `app.Use(new CutoutSkeletonPlugin())`。`Get<CutoutSkeletonModule>()`，再 `Attach`。不依赖其它已 `Add` 的服务。物种和档位留在游戏 |
+| `CutoutSkeletonPlugin` | `cutout-skeleton` | `plugins/CutoutSkeleton/CutoutSkeleton.csproj` | Godot 内置 `Skeleton2D` / `Bone2D` 剪影。槽位为 `Sprite2D` 或蒙皮 `Polygon2D`，换装只改贴图。共用一台 `AnimationPlayer`。可选正弦只写调用方点名的骨骼旋转（支持逐骨振幅与局部 `Scale.X` 缩短），多套骨架每帧合为一次延迟补写并尊重 `Root.CanProcess()`。`SetUniformScale` 保留根节点 `Scale.Y` 符号 | `app.Use(new CutoutSkeletonPlugin())`。`Get<CutoutSkeletonModule>()`，再 `Attach`。不依赖其它已 `Add` 的服务。物种和档位留在游戏 |
+| `MusicCrossfadePlugin` | `music-crossfade` | `plugins/MusicCrossfade/MusicCrossfade.csproj` | 在 `GodotAudio.Host` 下以双轨 `AudioStreamPlayer`（走 Music 总线）做等功率 BGM 交叉淡化与淡出 | `app.Use(new MusicCrossfadePlugin())`。`Get<MusicCrossfadeModule>()`，调用 `CrossfadeTo` / `FadeOut` / `StopImmediate`。需要已经 `Add` 的 `GodotAudio` 与 `GodotAssetLoader` |
 
 ### 明确不进框架
 

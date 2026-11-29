@@ -14,7 +14,7 @@ Luban 运行时在 `External/Luban`，命名空间 `Luban`（`ByteBuf`、`BeanBa
 
 可以引用 `SlimFramework.Contracts`，以及已经编进本工程的 Luban 运行时。
 
-禁止引用 `GodotSharp`、`SlimFramework.Godot`、`plugins/`、`samples/`、任何游戏工程。`GuardCoreHasNoGodot` 拦住 `GodotSharp` 包。`src/Directory.Build.targets` 的 `GuardFrameworkDoesNotReferenceGame` 拦住路径里带 `sample` / `demogame` 的 `ProjectReference`。Guard 不响的引用（游戏目录改名、`HintPath`、引用 `plugins/`）仍然禁止。
+禁止引用 `GodotSharp`、`SlimFramework.Godot`、`plugins/`、`samples/`、任何游戏工程。`GuardCoreHasNoGodot` 拦住 `GodotSharp` 包。`src/Directory.Build.targets` 的 `GuardFrameworkDoesNotReferenceGame` 拦住路径里带 `sample` / `demogame` / `plugin` 的 `ProjectReference`。Guard 不响的引用（游戏目录改名、`HintPath`）仍然禁止。
 
 ## 可扩展的公开 API
 
@@ -79,19 +79,20 @@ Godot 入口怎么把下面这些能力挂上，看架构文档「全局能力�
 
 ## 怎么验证
 
-仓库没有单独的测试工程。与 CI 相同：
+与 CI 相同：
 
 ```bash
 dotnet build SlimFramework.sln -c Release
+dotnet test tests/SlimFramework.Tests/SlimFramework.Tests.csproj -c Release --no-build
 dotnet run --project samples/SlimFramework.Demo.Runner
 ```
 
-`dotnet build` 不需要安装 Godot。Runner 覆盖表加载、protobuf 存档往返、流程、偏好、资源目录。它不进编辑器。
+`dotnet build` 和 `dotnet test` 不需要安装 Godot。单测覆盖 `SlimApp`、`TickList`、`EventBus`、`FlowMachine`、`SaveService`、`PreferenceStore`、`AudioPreferences`、`ResourceCatalog`、`ResourceRefLoader`；Runner 覆盖表加载、protobuf 存档往返、流程、偏好、资源目录。它们都不进编辑器。
 
 ## 常见写错
 
 - 引用 `GodotSharp`、`SlimFramework.Godot`、`plugins/` 或 `samples/`。
-- 把异步加载、点外部关闭、`OnCovered` / `OnRevealed`、BGM 交叉淡化写进核心。前三项已是插件，交叉淡化仍未做。见 [docs/extension-rules.md](../../docs/extension-rules.md)。
+- 把异步加载、点外部关闭、`OnCovered` / `OnRevealed`、BGM 交叉淡化写进核心。这四项均已是插件。见 [docs/extension-rules.md](../../docs/extension-rules.md)。
 - 把 `IModule` 或 `ITickable` 当成 `Get<T>` 的键，或同一种服务注册两次。
 - `Init` 之后 `Add`。
 - 发明 `Command`、`Query`、`BindableProperty`、`Architecture`。

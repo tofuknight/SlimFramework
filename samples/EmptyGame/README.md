@@ -4,7 +4,7 @@
 
 本目录不在 `SlimFramework.sln` 里。不要在框架仓库里打开 `project.godot`，也不要 `dotnet build` 这里的 `Game.csproj`。`third_party/SlimFramework` 只在拷出去的游戏仓库里存在。
 
-步骤正文仍以根 [README.md](../../README.md)「接到自己的游戏」为准。下面是按那段拼好的空壳，外加拷走时要勾的清单。文中的相对链接在框架仓库里有效；拷走之后以本页正文为准。
+完整的立项步骤、玩法迁移与开发期框架升级同步流程见 [docs/new-game-guide.md](../../docs/new-game-guide.md)（拷出后位于 `third_party/SlimFramework/docs/new-game-guide.md`）。下面是拷走空壳时要逐项核对的清单。文中的相对链接在框架仓库里有效；拷走之后以本页正文为准。
 
 ## 清单
 

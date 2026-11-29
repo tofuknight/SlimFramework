@@ -12,4 +12,7 @@
     <ProjectReference Include="..\..\src\SlimFramework.Contracts\SlimFramework.Contracts.csproj" />
     <ProjectReference Include="..\..\src\SlimFramework\SlimFramework.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SlimFramework.Tests" />
+  </ItemGroup>
 </Project>

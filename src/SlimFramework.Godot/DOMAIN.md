@@ -37,10 +37,13 @@
 
 `GodotUiStack` 已有可选事件 `PagePresented` / `PageDismissed`（参数 `Control`）。不要再发明一套页面通知。
 
+`GodotAudio` 已有只读 `Host`、`CurrentMusicPath` 与可选事件 `MusicPlayed` / `MusicStopped`。没有订阅者时，`PlayMusic` / `StopMusic` 仍为直接切换。不要在 `GodotAudio` 中内置交叉淡化实现。
+
 ## 不变量
 
-- `_Ready` 顺序是 `Configure` → `Init` → `AudioPreferences.Apply` → `Mount` → `OnAppReady`。`_Process` 把帧更新转到 `TickFrame`。
-- 没有订阅者时，`Open` / `CloseTop` 与现在相同。`PagePresented` 的订阅者不要在回调里再 `Open` 或 `CloseTop`。
+- `_Ready` 会将节点 `ProcessMode` 设为 `Always`，随后按 `Configure` → `Init` → `AudioPreferences.Apply` → `Mount` → `OnAppReady` 顺序执行。`_Process` 把帧更新转到 `TickFrame`，保证 `FlowMachine.Pause()` 期间框架 `ITickable` 仍能运行。
+- 没有订阅者时，`Open` / `CloseTop` 与 `PlayMusic` / `StopMusic` 行为不变。`PagePresented` 的订阅者不要在回调里再 `Open` 或 `CloseTop`。
+- `GodotUiStack` 复用缓存页面时会校验节点有效性并更新 `UiLayer`；若缓存节点已被外部释放则重新实例化。`Close` 路径同样检查节点有效性，避免对已销毁节点调用 `OnClose` 或放回缓存。
 - `SlimBootstrap` 和 `UiPage` 禁止编回适配程序集。不 `Import` targets 则游戏缺类型。
 - `IUiPage` 留在适配程序集。它不继承 `Node` / `Control`。
 - `NodeSingleton<T>` 今天仍编进适配 DLL，仓库里没有场景继承它。任何游戏脚本或 `.tscn` 继承它之前，必须按暂存规则移出适配程序集。禁止新增「只编译进适配 DLL、没有 `res://`」的场景可继承类型。
@@ -62,7 +65,7 @@ dotnet build SlimFramework.sln -c Release
 ## 常见写错
 
 - 把 `SlimBootstrap` 或 `UiPage` 编回 `SlimFramework.Godot.dll`。
-- 在 `SlimBootstrap.Configure` 里 `Use` `ClickOutsideClose`、`AsyncAssets`、`UiLifecycle` 或游戏插件。
+- 在 `SlimBootstrap.Configure` 里 `Use` `ClickOutsideClose`、`AsyncAssets`、`UiLifecycle`、`CutoutSkeleton`、`MusicCrossfade` 或游戏插件。
 - 让 `GodotUiStack` 依赖 `UiPage` 具体类。
 - 在没有订阅者时改变 `Open` / `CloseTop`。
 - 在 `PagePresented` 里再 `Open` 或 `CloseTop`。

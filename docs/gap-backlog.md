@@ -1,6 +1,6 @@
 # 缺口
 
-P1 的四项已经清掉，不再是待办。P2 是脚手架落地之后的插件（不是还没做完的 P1）；其中异步加载与 UI 生命周期已合入，只剩 BGM 交叉淡化还开着。禁止把还没落地的行为写成已经有。明确不做的项不要开任务。
+P1 的四项已经清掉，不再是待办。P2 的三项插件（异步加载、UI 生命周期、BGM 交叉淡化）与框架 Guard 加固均已落地。禁止把还没落地的行为写成已经有。明确不做的项不要开任务。
 
 规则正文在 [architecture.md](architecture.md)、[extension-rules.md](extension-rules.md)、[../CONTRIBUTING.md](../CONTRIBUTING.md)。
 
@@ -17,18 +17,14 @@ P1 的四项已经清掉，不再是待办。P2 是脚手架落地之后的插�
 
 ## P2 及以后
 
-脚手架落地之后，一项一个插件 PR。下面两项已合入 `main`，只留落点，不再当开放工作。
+脚手架落地之后，一项一个插件 PR。以下各项均已落地，只留落点，不再当开放工作：
 
 | 内容 | 落点 |
 | --- | --- |
 | 异步加载、分帧卸载 | `plugins/AsyncAssets`（#11）。Id `async-assets` |
 | 比 `IUiPage.OnOpen` / `OnClose` 更完整的 UI 生命周期 | `plugins/UiLifecycle`（#12）。Id `ui-lifecycle` |
-
-还开着的：
-
-- BGM 交叉淡化
-
-可选加固，不是功能：`GuardFrameworkDoesNotReferenceGame` 的条件加上路径子串 `plugin`，让 `src/` 引用 `plugins/` 时构建失败。加上之前，审阅已经按 [extension-rules.md](extension-rules.md) 拒绝这种引用。
+| BGM 交叉淡化 | `plugins/MusicCrossfade`。Id `music-crossfade` |
+| `GuardFrameworkDoesNotReferenceGame` / `GuardToolDoesNotReferenceGame` 加固 | `src/Directory.Build.targets`（增拦 `plugin`）、`tools/Directory.Build.targets`（增拦 `plugin` 与 `slimframework.godot`） |
 
 ## 明确不做
 

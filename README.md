@@ -13,9 +13,9 @@ tools/Slim.AssetCatalogTool → SlimFramework.Contracts, SlimFramework
 plugins/*           → SlimFramework (+ optional SlimFramework.Godot)
 ```
 
-`plugins/ClickOutsideClose` closes the top page when the pointer presses outside that page's rectangle. Games `Use` it after `base.Configure`. `SlimBootstrap.Configure` does not. `samples/SlimFramework.Demo` must not reference it. Hooks are `GodotUiStack.PagePresented` and `PageDismissed`; with no subscriber, open and close stay as they are. Optional plugins are ClickOutsideClose, AsyncAssets, UiLifecycle, and CutoutSkeleton; the map is `docs/architecture.md`「全局能力地图」.
+`plugins/ClickOutsideClose` closes the top page when the pointer presses outside that page's rectangle. Games `Use` it after `base.Configure`. `SlimBootstrap.Configure` does not. `samples/SlimFramework.Demo` must not reference it. Hooks are `GodotUiStack.PagePresented` and `PageDismissed`; with no subscriber, open and close stay as they are. Optional plugins are ClickOutsideClose, AsyncAssets, UiLifecycle, CutoutSkeleton, and MusicCrossfade; the map is `docs/architecture.md`「全局能力地图」.
 
-`plugins/CutoutSkeleton` is an opt-in Godot `Skeleton2D` / `Bone2D` cutout rig: slot swap changes a `Sprite2D` texture, clips stay on one `AnimationPlayer`, and an optional sine writes only the bones the caller names. It does not know species or game rules. `samples/CutoutSkeletonDemo` owns the open-ocean fish mapping. Do not put that mapping in the plugin, in core, or in `samples/DemoGame`. `SlimBootstrap.Configure` does not `Use` it.
+`plugins/CutoutSkeleton` is an opt-in Godot `Skeleton2D` / `Bone2D` cutout rig: a slot is a `Sprite2D` or a skinned `Polygon2D`, slot swap only changes the texture, clips stay on one `AnimationPlayer`, and an optional sine writes only the bones the caller names (with optional per-bone rotation scales and local `Scale.X` foreshortening). Multiple rigs share one deferred sine write per frame and respect `Root.CanProcess()`. `SetUniformScale` keeps the sign of root scale Y. It does not know species or game rules. `samples/CutoutSkeletonDemo` owns the open-ocean fish mapping and the watch-only combat scene. Do not put that mapping or those rules in the plugin, in core, or in `samples/DemoGame`. `SlimBootstrap.Configure` does not `Use` it.
 
 Area checklists: `AGENTS.md`, then the `DOMAIN.md` next to the code (`src/SlimFramework`, `src/SlimFramework.Contracts`, `src/SlimFramework.Godot`, `plugins`, `tools`, `samples`). Those files do not permit growing the core.
 
@@ -27,9 +27,9 @@ Luban runtime (do not edit casually): `src/SlimFramework/External/Luban`, namesp
 Shared protos: `src/SlimFramework.Contracts/Protos`. Game-only protos stay in the game or in `samples/SlimFramework.Demo/Protos`.
 Sample table + save round-trip: `samples/SlimFramework.Demo/DemoSession.cs`.
 
-Build: `dotnet build SlimFramework.sln`. Headless proof: `dotnet run --project samples/SlimFramework.Demo.Runner`.
+Build: `dotnet build SlimFramework.sln`. Unit tests: `dotnet test tests/SlimFramework.Tests/SlimFramework.Tests.csproj`. Headless proof: `dotnet run --project samples/SlimFramework.Demo.Runner`.
 
-CI (`.github/workflows/ci.yml`) runs `dotnet build SlimFramework.sln -c Release`, `dotnet run --project samples/SlimFramework.Demo.Runner`, then `tools/Slim.AssetCatalogTool generate` on `samples/DemoGame/Assets/resource_refs.json` and compares the output to the committed catalog bytes and `AssetKeys.cs`. It then installs `p7zip-full` and runs `tools/Luban/generate.sh` with no arguments, expecting exit code 2. That Luban call checks the archive and prints usage. It does not generate tables. There is no `luban.conf` in this repo.
+CI (`.github/workflows/ci.yml`) runs `dotnet build SlimFramework.sln -c Release`, `dotnet test tests/SlimFramework.Tests/SlimFramework.Tests.csproj -c Release --no-build`, `dotnet run --project samples/SlimFramework.Demo.Runner`, then `tools/Slim.AssetCatalogTool generate` on `samples/DemoGame/Assets/resource_refs.json` and compares the output to the committed catalog bytes and `AssetKeys.cs`. It then installs `p7zip-full` and runs `tools/Luban/generate.sh` with no arguments, expecting exit code 2. That Luban call checks the archive and prints usage. It does not generate tables. There is no `luban.conf` in this repo.
 
 Luban CLI is pinned at `third_party/Luban` (4.12.0, not Luban 5). Generate with `tools/Luban/generate.sh`. Games do not pick their own CLI. Runtime stays `src/SlimFramework/External/Luban`.
 
@@ -39,7 +39,7 @@ License: root `LICENSE` (MIT). Third-party Luban notices stay in `THIRD_PARTY_NO
 
 `samples/DemoGame` keeps `Sdk="Godot.NET.Sdk/4.7.2"` so the Godot 4.7.2 editor does not rewrite the project. Plain `dotnet build` does not need the editor: `SlimDemoGameEditorBuild` stays off, the SDK's implicit GodotSharp reference is disabled, and the repo `GodotSharp` package is used instead. The editor passes `-p:GodotTargetPlatform=...`, which turns that property on and uses the SDK references. The project file is `SlimFramework.DemoGame.csproj` (Godot looks up `{assembly_name}.csproj`). Details: `samples/DemoGame/README.md`.
 
-`samples/CutoutSkeletonDemo` keeps `Sdk="Godot.NET.Sdk/4.7.2"` as well, with its own `SlimCutoutSkeletonDemoEditorBuild` switch. Play `samples/CutoutSkeletonDemo/project.godot` `Main.tscn` to see the cutout sample. Headless: `godot --headless --path samples/CutoutSkeletonDemo` prints `SlimFramework cutout skeleton sample smoke OK` and quits. That run does not replace DemoGame AdapterSmoke.
+`samples/CutoutSkeletonDemo` keeps `Sdk="Godot.NET.Sdk/4.7.2"` as well, with its own `SlimCutoutSkeletonDemoEditorBuild` switch. Play `samples/CutoutSkeletonDemo/project.godot` `Main.tscn` for the slot-swap lab, and `Combat.tscn` for the 30-fish watch-only fight. Headless slot swap: `godot --headless --path samples/CutoutSkeletonDemo` prints `SlimFramework cutout skeleton sample smoke OK` and quits. Headless combat: `godot --headless --path samples/CutoutSkeletonDemo -- --combat` prints `SlimFramework cutout combat sample smoke OK` and quits. Those runs do not replace DemoGame AdapterSmoke.
 
 `samples/EmptyGame` is a copy-out shell for a new game repository (submodule consumer). It is not in `SlimFramework.sln`. Do not build it inside this repo, and do not put gameplay in `samples/DemoGame`. Do not add a `ProjectReference` from `src/`, `plugins/`, or `tools/` to `samples/EmptyGame`.
 
@@ -61,6 +61,7 @@ Merge gates: `CONTRIBUTING.md`, `docs/architecture.md`, `docs/extension-rules.md
 
 ```bash
 dotnet build SlimFramework.sln
+dotnet test tests/SlimFramework.Tests/SlimFramework.Tests.csproj
 dotnet run --project samples/SlimFramework.Demo.Runner
 dotnet run --project tools/Slim.SaveTool -- pack /tmp/slot.sav night-1
 dotnet run --project tools/Slim.SaveTool -- unpack /tmp/slot.sav
@@ -89,13 +90,14 @@ src/SlimFramework.Godot        Godot 适配（程序集名 SlimFramework.Godot�
 samples/SlimFramework.Demo     示例游戏逻辑，不引用 Godot
 samples/SlimFramework.Demo.Runner
 samples/DemoGame               最小 Godot 工程。主场景冒烟 Godot 适配，再跑 DemoSession
-samples/CutoutSkeletonDemo     剪影换装样例。Use CutoutSkeleton，鱼的部位对照留在这里
+samples/CutoutSkeletonDemo     剪影换装和对战样例。Use CutoutSkeleton，鱼的部位对照和对战规则留在这里
 samples/EmptyGame              新游戏空壳。拷到单独的仓库再用，不进解决方案，不放玩法
 tools/Slim.SaveTool            只依赖契约的存档信封工具
 tools/Slim.AssetCatalogTool    资源清单 → ResourceRefCatalog 字节 + DisplayKey 常量类
 tools/Luban/generate.sh        用锁定的 Luban CLI 生成表
 third_party/Luban              Luban 4.12.0 CLI 压缩包和校验
-plugins/                       可选插件（ClickOutsideClose、AsyncAssets、UiLifecycle、CutoutSkeleton）。游戏 Use，不进 SlimBootstrap 默认列表
+plugins/                       可选插件（ClickOutsideClose、AsyncAssets、UiLifecycle、CutoutSkeleton、MusicCrossfade）。游戏 Use，不进 SlimBootstrap 默认列表
+tests/SlimFramework.Tests      核心、契约、工具与无头插件内核单元测试（dotnet test）
 docs/                          分层、扩展规则、缺口、Luban、Protobuf
 AGENTS.md                      改哪一块先读哪一块的 DOMAIN.md
 CONTRIBUTING.md                贡献方式与合并门禁
@@ -104,7 +106,7 @@ CONTRIBUTING.md                贡献方式与合并门禁
 
 ## 接到自己的游戏
 
-清单和可拷贝的空壳在 [samples/EmptyGame/README.md](samples/EmptyGame/README.md)。空壳不进 `SlimFramework.sln`。玩法留在那个游戏仓库里，不要写进 `samples/DemoGame`。
+完整立项、玩法迁移与框架升级同步步骤见 [docs/new-game-guide.md](docs/new-game-guide.md)；可拷贝空壳与核对清单在 [samples/EmptyGame/README.md](samples/EmptyGame/README.md)。空壳不进 `SlimFramework.sln`。玩法留在那个游戏仓库里，不要写进 `samples/DemoGame`。
 
 ### 子模块
 
@@ -172,6 +174,6 @@ Bootstrap="*res://Game/GameRoot.cs"
 
 保留了模块、帧更新、事件、流程、存档参与者、资源引用、UI 层、Node 单例这些用途，但组合根改成显式的 `SlimApp`，不再用反射单例当服务定位器。Godot API 只出现在 `SlimFramework.Godot`。核心可以在没有编辑器的进程里跑（Demo Runner 就是这样）。
 
-可选插件不进 `SlimBootstrap` 默认列表，清单见 [docs/architecture.md](docs/architecture.md)「全局能力地图」。BGM 交叉淡化仍未做，见 [docs/extension-rules.md](docs/extension-rules.md)。
+可选插件不进 `SlimBootstrap` 默认列表，清单见 [docs/architecture.md](docs/architecture.md)「全局能力地图」。扩展边界见 [docs/extension-rules.md](docs/extension-rules.md)。
 
-分层、双 SDK、Luban / Protobuf 放哪、类型落点，以及全局能力地图：[docs/architecture.md](docs/architecture.md)。贡献和合并门禁：[CONTRIBUTING.md](CONTRIBUTING.md)。缺口：[docs/gap-backlog.md](docs/gap-backlog.md)。各目录写作约束：[AGENTS.md](AGENTS.md)。
+分层、双 SDK、Luban / Protobuf 放哪、类型落点，以及全局能力地图：[docs/architecture.md](docs/architecture.md)。新游戏立项与框架同步指南：[docs/new-game-guide.md](docs/new-game-guide.md)。贡献和合并门禁：[CONTRIBUTING.md](CONTRIBUTING.md)。缺口：[docs/gap-backlog.md](docs/gap-backlog.md)。各目录写作约束：[AGENTS.md](AGENTS.md)。

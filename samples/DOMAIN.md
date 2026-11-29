@@ -9,7 +9,7 @@
 | `samples/SlimFramework.Demo/` | `SlimFramework.Demo` | 无头示例。`DemoSession`、`DemoPlugin`（`Id` 为 `demo`）、`Protos/demo_profile.proto`、手写表 `Config/`（命名空间 `cfg`）、`Fixtures/tbitem.bytes` |
 | `samples/SlimFramework.Demo.Runner/` | Runner 工程 | `dotnet run` 入口，跑 `DemoSession` |
 | `samples/DemoGame/` | `SlimFramework.DemoGame` | 最小 Godot 工程。`GameRoot` 先跑 `AdapterSmoke`，再跑 `AssetCatalogSmoke`，然后跑 `DemoSession`。资源清单在 `Assets/resource_refs.json` |
-| `samples/CutoutSkeletonDemo/` | `SlimFramework.CutoutSkeletonDemo` | 剪影换装样例。`GameRoot` 在 `base.Configure` 之后 `Use` `CutoutSkeletonPlugin`。鱼的骨骼、三档口 / 体 / 鳍和游动 / 咬合留在这里 |
+| `samples/CutoutSkeletonDemo/` | `SlimFramework.CutoutSkeletonDemo` | 剪影换装和对战样例。`GameRoot` 在 `base.Configure` 之后 `Use` `CutoutSkeletonPlugin`。鱼的骨骼、三档口 / 体 / 鳍、清洁鱼正式切片、吞食者像素切片、共用片段和对战规则留在这里。对战场景是 `Combat.tscn` |
 | `samples/EmptyGame/` | 不在 `SlimFramework.sln` | 拷到单独游戏仓库的空壳。不要在本仓库里打开或构建 |
 
 `DemoSession` / `DemoPlugin` 是用法样例，不是第二款游戏。关卡、剧情、正式 UI 皮肤、玩法系统不进 `DemoGame`，也不进 `src/`。
@@ -50,21 +50,22 @@
 - `Assets/resource_refs.json` 归这个样例。`resource_refs.bytes` 和 `AssetKeys.cs` 由 `tools/Slim.AssetCatalogTool` 生成后提交。改清单后要重新生成。玩法代码使用 `AssetKeys`，不写 `res://` 路径。
 - 手写示例表不要生成进 `src/SlimFramework`。`AdapterSmoke` 读的 `res://Config` 与 `Fixtures/tbitem.bytes` 是同一份手写表。
 - `EmptyGame` 不进解决方案，不在本仓库构建。
-- 插件由游戏 `Use`。`SlimBootstrap` 的默认列表不含 `ClickOutsideClose`、`AsyncAssets`、`UiLifecycle`、`CutoutSkeleton`。
+- 插件由游戏 `Use`。`SlimBootstrap` 的默认列表不含 `ClickOutsideClose`、`AsyncAssets`、`UiLifecycle`、`CutoutSkeleton`、`MusicCrossfade`。
 - 样例程序集外可见的名字仍用英文 PascalCase。注释和文档用中文。
 
 ## 怎么验证
 
 ```bash
 dotnet build SlimFramework.sln -c Release
+dotnet test tests/SlimFramework.Tests/SlimFramework.Tests.csproj -c Release --no-build
 dotnet run --project samples/SlimFramework.Demo.Runner
 ```
 
-不要构建 `samples/EmptyGame/Game.csproj`。仓库没有 `dotnet test`。
+不要构建 `samples/EmptyGame/Game.csproj`。
 
 动了 `samples/DemoGame` 的场景或冒烟时，用 Godot 4.7.2 .NET 打开 `samples/DemoGame/project.godot`，Play `Main.tscn`。必须打出上面两行，且没有 `ScriptTypeBiMap` 重复登记。命令行构建不需要编辑器，也不能代替这次 Play。
 
-动了 `samples/CutoutSkeletonDemo` 时，用 Godot 4.7.2 .NET 打开 `samples/CutoutSkeletonDemo/project.godot`，Play `Main.tscn`。通过标准是打出 `SlimFramework cutout skeleton sample smoke OK`，并且换口、体、鳍后游动和咬合仍是同一套片段。无头是 `godot --headless --path samples/CutoutSkeletonDemo`，打印同一行后退出。这次 Play 不能代替 DemoGame 的 AdapterSmoke。
+动了 `samples/CutoutSkeletonDemo` 时，用 Godot 4.7.2 .NET 打开 `samples/CutoutSkeletonDemo/project.godot`（不要打开仓库根）。换装 Play `Main.tscn`，通过标准是打出 `SlimFramework cutout skeleton sample smoke OK`，并且换口、体、鳍后游动和咬合仍是同一套片段。对战 Play `Combat.tscn`（文件系统里选中后 F6，或在换装界面按 `C`）。无头换装是 `godot --headless --path samples/CutoutSkeletonDemo`，打印上面那一行后退出。无头对战是 `godot --headless --path samples/CutoutSkeletonDemo -- --combat`，或 `godot --headless --path samples/CutoutSkeletonDemo res://Combat.tscn`，打印 `SlimFramework cutout combat sample smoke OK` 后退出。这次 Play 不能代替 DemoGame 的 AdapterSmoke。
 
 ## 常见写错
 

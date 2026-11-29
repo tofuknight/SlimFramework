@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>SlimFramework.Tests</RootNamespace>
+    <Description>核心、契约、工具与无头插件内核的单元测试。不启动 Godot 编辑器。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SlimFramework.Contracts\SlimFramework.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\SlimFramework\SlimFramework.csproj" />
+    <ProjectReference Include="..\..\tools\Slim.AssetCatalogTool\Slim.AssetCatalogTool.csproj" />
+    <ProjectReference Include="..\..\plugins\MusicCrossfade\MusicCrossfade.csproj" />
+    <ProjectReference Include="..\..\plugins\CutoutSkeleton\CutoutSkeleton.csproj" />
+  </ItemGroup>
+</Project>

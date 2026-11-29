@@ -13,8 +13,14 @@ public interface IUiStack : IModule
 {
     void Open(string scenePath, UiLayer layer = UiLayer.Auto, bool cache = false);
 
+    /// <summary>带参数打开页面。适配层在调用无参打开回调之前传递 <paramref name="args"/>。</summary>
+    void OpenWithArgs<TArgs>(string scenePath, TArgs args, UiLayer layer = UiLayer.Auto, bool cache = false);
+
     /// <summary>关闭最后打开的页面。<see cref="UiLayer"/> 只影响绘制，不决定关闭顺序。</summary>
     void CloseTop();
+
+    /// <summary>按从栈顶到栈底的顺序关闭当前所有已打开页面。</summary>
+    void CloseAll();
 
     int OpenCount { get; }
 }

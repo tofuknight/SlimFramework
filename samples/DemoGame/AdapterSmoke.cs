@@ -50,6 +50,16 @@ internal static class AdapterSmoke
         if (ui.OpenCount != 0)
             throw new InvalidOperationException("CloseTop 后栈应为空。");
 
+        ui.OpenWithArgs(PagePath, "smoke-arg", UiLayer.Hud);
+        if (SmokePage.ArgSeenInOnOpen != "smoke-arg")
+            throw new InvalidOperationException("OpenWithArgs<TArgs> 未在 OnOpen 之前传递参数。");
+        ui.Open(PagePath, UiLayer.Loading);
+        if (ui.OpenCount != 2)
+            throw new InvalidOperationException("连续打开两页后 OpenCount 应为 2。");
+        ui.CloseAll();
+        if (ui.OpenCount != 0)
+            throw new InvalidOperationException("CloseAll 后栈应为空。");
+
         const string prefsPath = "user://" + GodotUserTextStore.DefaultRelativePath;
         if (Godot.FileAccess.FileExists(prefsPath))
             Godot.DirAccess.RemoveAbsolute(prefsPath);

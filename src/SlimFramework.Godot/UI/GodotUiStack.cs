@@ -72,7 +72,20 @@ public sealed class GodotUiStack : IUiStack
     public void Open(string scenePath, UiLayer layer = UiLayer.Auto, bool cache = false) =>
         Show(scenePath, layer, cache);
 
-    public Control Show(string scenePath, UiLayer layer = UiLayer.Auto, bool cache = false)
+    public void OpenWithArgs<TArgs>(string scenePath, TArgs args, UiLayer layer = UiLayer.Auto, bool cache = false) =>
+        ShowWithArgs(scenePath, args, layer, cache);
+
+    public Control Show(string scenePath, UiLayer layer = UiLayer.Auto, bool cache = false) =>
+        ShowCore(scenePath, layer, cache, beforeOpen: null);
+
+    public Control ShowWithArgs<TArgs>(string scenePath, TArgs args, UiLayer layer = UiLayer.Auto, bool cache = false) =>
+        ShowCore(scenePath, layer, cache, root =>
+        {
+            if (root is IUiPage<TArgs> typedPage)
+                typedPage.OnOpen(args);
+        });
+
+    private Control ShowCore(string scenePath, UiLayer layer, bool cache, Action<Control>? beforeOpen)
     {
         if (_host == null)
             throw new InvalidOperationException("GodotUiStack 尚未 Init。");
@@ -112,8 +125,20 @@ public sealed class GodotUiStack : IUiStack
         }
 
         _stack.Add(entry);
-        if (entry.Root is IUiPage page)
-            page.OnOpen();
+        try
+        {
+            beforeOpen?.Invoke(entry.Root);
+            if (entry.Root is IUiPage page)
+                page.OnOpen();
+        }
+        catch
+        {
+            _stack.Remove(entry);
+            Destroy(entry);
+            Restack();
+            throw;
+        }
+
         Restack();
         PagePresented?.Invoke(entry.Root);
         return entry.Root;
@@ -124,10 +149,20 @@ public sealed class GodotUiStack : IUiStack
         if (_stack.Count == 0)
             return;
 
-        Close(_stack[^1]);
+        Close(_stack[^1], restack: true);
     }
 
-    private void Close(PageEntry entry)
+    public void CloseAll()
+    {
+        if (_stack.Count == 0)
+            return;
+
+        while (_stack.Count > 0)
+            Close(_stack[^1], restack: false);
+        Restack();
+    }
+
+    private void Close(PageEntry entry, bool restack)
     {
         _stack.Remove(entry);
         var valid = GodotObject.IsInstanceValid(entry.Root);
@@ -149,7 +184,8 @@ public sealed class GodotUiStack : IUiStack
             Destroy(entry);
         }
 
-        Restack();
+        if (restack)
+            Restack();
     }
 
     private void Destroy(PageEntry entry)

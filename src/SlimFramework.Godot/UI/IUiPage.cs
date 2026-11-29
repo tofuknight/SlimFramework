@@ -10,3 +10,12 @@ public interface IUiPage
 
     void OnClose();
 }
+
+/// <summary>
+/// 带参数的页面打开回调。通过 <see cref="SlimFramework.UI.IUiStack.OpenWithArgs{TArgs}"/> 打开时，
+/// 在 <see cref="IUiPage.OnOpen"/> 之前被调用。
+/// </summary>
+public interface IUiPage<in TArgs>
+{
+    void OnOpen(TArgs args);
+}

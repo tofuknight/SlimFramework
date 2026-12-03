@@ -19,7 +19,7 @@ internal static class FishFacing
     public static bool IsBellyDown(CutoutRig rig) =>
         BellyScreen(rig) >= -0.2f * rig.UniformScale;
 
-    public static void Apply(CutoutRig rig, float heading, bool bellyUp, ref bool mirrored)
+    public static void Apply(CutoutRig rig, float heading, bool bellyUp, ref bool mirrored, float yawWidth = 1f)
     {
         var cosine = Mathf.Cos(heading);
         if (!mirrored && cosine < MirrorOn)
@@ -31,7 +31,8 @@ internal static class FishFacing
         if (bellyUp)
             sign = -sign;
         var scale = rig.UniformScale;
+        var clampedWidth = Mathf.Clamp(yawWidth, 0.16f, 1f);
         rig.Root.Rotation = heading;
-        rig.Root.Scale = new Vector2(scale, sign * scale);
+        rig.Root.Scale = new Vector2(scale * clampedWidth, sign * scale);
     }
 }

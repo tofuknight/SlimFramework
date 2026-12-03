@@ -21,6 +21,8 @@ public sealed class CutoutRig
     private readonly AnimationLibrary _library;
     private readonly SpineSineDefinition? _sine;
     private double _sineTime;
+    private float _sineSpeedScale = 1f;
+    private float _sineBendBias;
     private bool _sineEnabled;
     private bool _lateQueued;
 
@@ -62,6 +64,30 @@ public sealed class CutoutRig
     public float UniformScale { get; private set; }
 
     public bool SpineSineEnabled => _sineEnabled;
+
+    /// <summary>正弦推进速率倍率（默认 1）。可用于按移动速度动态加快或放慢摆动。</summary>
+    public float SpineSineSpeedScale
+    {
+        get => _sineSpeedScale;
+        set
+        {
+            if (!float.IsFinite(value) || value < 0f)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            _sineSpeedScale = value;
+        }
+    }
+
+    /// <summary>可选脊柱弯曲偏置（弧度，默认 0），按 <see cref="SpineSineDefinition.AmplitudeScales"/> 叠加到各节旋转，用于转向随动弯身。</summary>
+    public float SpineSineBendBias
+    {
+        get => _sineBendBias;
+        set
+        {
+            if (!float.IsFinite(value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            _sineBendBias = value;
+        }
+    }
 
     public IReadOnlyCollection<string> BoneNames => _bones.Keys;
 
@@ -273,7 +299,11 @@ public sealed class CutoutRig
     }
 
     /// <summary>按骨骼名写入旋转轨道。轨道指向骨骼，不指向槽位贴图。</summary>
-    public Animation CreateRotationClip(double length, bool loop, IReadOnlyList<CutoutRotationKey> keys)
+    public Animation CreateRotationClip(
+        double length,
+        bool loop,
+        IReadOnlyList<CutoutRotationKey> keys,
+        Animation.InterpolationType interpolation = Animation.InterpolationType.Cubic)
     {
         if (!double.IsFinite(length) || length <= 0d)
             throw new ArgumentOutOfRangeException(nameof(length));
@@ -294,7 +324,7 @@ public sealed class CutoutRig
 
             var track = animation.AddTrack(Animation.TrackType.Value);
             animation.TrackSetPath(track, new NodePath($"{path}:rotation"));
-            animation.TrackSetInterpolationType(track, Animation.InterpolationType.Linear);
+            animation.TrackSetInterpolationType(track, interpolation);
             double? previous = null;
             foreach (var key in group.OrderBy(key => key.Time))
             {
@@ -312,20 +342,23 @@ public sealed class CutoutRig
         return animation;
     }
 
-    public void Play(string clipName)
+    public void Play(string clipName, double customBlend = -1d)
     {
         if (!HasClip(clipName))
             throw new ArgumentException($"没有片段 {clipName}。", nameof(clipName));
-        Player.Play(clipName);
+        Player.Play(clipName, customBlend);
     }
 
     public void SetSpineSineEnabled(bool enabled)
     {
         if (enabled && _sine == null)
             throw new InvalidOperationException("这个骨架没有正弦驱动。");
-        if (!enabled && _sineEnabled)
-            RestoreSineScale();
+        var wasEnabled = _sineEnabled;
         _sineEnabled = enabled;
+        if (!enabled && wasEnabled)
+            RestoreSinePose();
+        else if (enabled && !wasEnabled)
+            WritePose();
     }
 
     /// <summary>
@@ -347,7 +380,7 @@ public sealed class CutoutRig
     {
         if (!double.IsFinite(delta) || _sine == null || !_sineEnabled)
             return false;
-        _sineTime += delta;
+        _sineTime += delta * _sineSpeedScale;
         WritePose();
         return true;
     }
@@ -381,31 +414,39 @@ public sealed class CutoutRig
             var bone = _bones[name];
             if (!GodotObject.IsInstanceValid(bone))
                 continue;
-            var phase = (time * _sine.FrequencyHz * Mathf.Tau) + (i * _sine.PhaseStepRadians);
+            // 减号让波峰沿 BoneNames 顺序由前向后传播（前段先动，后段滞后跟随）。
+            var phase = (time * _sine.FrequencyHz * Mathf.Tau) - (i * _sine.PhaseStepRadians);
+            var sinPhase = Mathf.Sin(phase);
             var amplitudeScale = _sine.AmplitudeScales == null ? 1f : _sine.AmplitudeScales[i];
             if (amplitudeScale != 0f)
             {
-                var wave = _sine.AmplitudeRadians * amplitudeScale * Mathf.Sin(phase);
+                var wave = (_sine.AmplitudeRadians * amplitudeScale * sinPhase) + (_sineBendBias * amplitudeScale);
                 bone.Rotation = _restRotation[name] + wave;
             }
 
             if (_sine.ScaleXAmplitudes == null)
                 continue;
-            var squeeze = 0.5f + (0.5f * Mathf.Sin(phase));
+            // sin² 在每个完整左右周期内对称缩短两次（2 倍频），避免单边呼吸感。
+            var squeeze = sinPhase * sinPhase;
             var rest = _restScale[name];
             bone.Scale = new Vector2(rest.X * (1f - (_sine.ScaleXAmplitudes[i] * squeeze)), rest.Y);
         }
     }
 
-    private void RestoreSineScale()
+    private void RestoreSinePose()
     {
-        if (_sine?.ScaleXAmplitudes == null)
+        if (_sine == null)
             return;
         for (var i = 0; i < _sine.BoneNames.Count; i++)
         {
             var name = _sine.BoneNames[i];
             var bone = _bones[name];
-            if (GodotObject.IsInstanceValid(bone))
+            if (!GodotObject.IsInstanceValid(bone))
+                continue;
+            var amplitudeScale = _sine.AmplitudeScales == null ? 1f : _sine.AmplitudeScales[i];
+            if (amplitudeScale != 0f)
+                bone.Rotation = _restRotation[name];
+            if (_sine.ScaleXAmplitudes != null)
                 bone.Scale = _restScale[name];
         }
     }

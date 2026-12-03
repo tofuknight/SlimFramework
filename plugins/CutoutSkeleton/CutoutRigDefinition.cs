@@ -70,7 +70,7 @@ public sealed class SpineSineDefinition
 
     public float FrequencyHz { get; init; } = 1.4f;
 
-    /// <summary>沿 <see cref="BoneNames"/> 依次增加的相位，用来把摆动传下去。</summary>
+    /// <summary>沿 <see cref="BoneNames"/> 依次滞后的相位，用来把摆动由前向后传下去。</summary>
     public float PhaseStepRadians { get; init; } = 0.8f;
 
     /// <summary>
@@ -81,8 +81,8 @@ public sealed class SpineSineDefinition
 
     /// <summary>
     /// 与 <see cref="BoneNames"/> 等长的局部 X 缩短量。空则不改缩放。
-    /// 每个周期把局部 <c>Scale.X</c> 从静息收到 <c>静息 × (1 - 振幅)</c>。
-    /// 0.65 就是大约 1 → 0.35 → 1。负值反向，略微拉宽。必须小于 1。
+    /// 按 <c>sin²(phase)</c> 在每个完整摆动周期对称缩短两次，从静息收到 <c>静息 × (1 - 振幅)</c>。
+    /// 负值反向，略微拉宽。必须小于 1。
     /// </summary>
     public IReadOnlyList<float>? ScaleXAmplitudes { get; init; }
 }

@@ -1,386 +1,396 @@
 using Godot;
 using SlimFramework.CutoutSkeleton;
+using SlimFramework.CutoutSkeletonDemo.Simulation;
 
 namespace SlimFramework.CutoutSkeletonDemo;
 
 /// <summary>
-/// 一条鱼的运动学状态机：游、靠近、出手、收回。倒下后不再出手。
-/// 规则只在样例里，插件不知道生命、目标和攻击。
+/// 单条战斗鱼的薄协调者：组装属性表、生物感知器、侧视运动学、效用大脑、攻击执行器与 Godot 表现壳。
+/// 所有数值修饰、招式参数与行为规则分别托管在 Simulation/ 各独立模块中。
 /// </summary>
 internal sealed class CombatFish
 {
-    private const float AttackRange = 130f;
-    private const float AcquireRange = 340f;
-    private const float RecoverSeconds = 0.32f;
-    // 速度线性降到 0，总位移约是峰值乘时长的一半，大约 40 像素。
-    private const float ShoveSpeed = 460f;
-    private const float ShoveDuration = 0.18f;
+    private readonly FishPerception _perception = new();
+    private readonly UtilityBrain _brain;
+    private bool _alive = true;
 
-    private enum Mind
+    public CombatFish(
+        CutoutRig rig,
+        int bodyTier,
+        FishGenes genes,
+        StatSheet stats,
+        string species,
+        Node statusParent,
+        AttackCatalog? attacks = null,
+        Color? depthTint = null)
     {
-        Wander,
-        Approach,
-        Attack,
-        KnockedOut
-    }
-
-    private readonly string _preferredAttack;
-    private Mind _mind = Mind.Wander;
-    private CombatFish? _target;
-    private Vector2 _velocity;
-    private Vector2 _wanderPoint;
-    private double _wanderTimer;
-    private double _cooldown;
-    private string? _clip;
-    private bool _dealsDamage;
-    private bool _hitDone;
-    private bool _hitCommitted;
-    private double _timer;
-    private double _length;
-    private float _fade = 1f;
-    private bool _mirrored;
-    private bool _bellyUp;
-    private float _flash;
-    private Vector2 _shoveDir;
-    private float _shoveLeft;
-    private readonly ShaderMaterial _flashMaterial;
-
-    public CombatFish(CutoutRig rig, int bodyTier, string preferredAttack, float speed, string species)
-    {
-        Rig = rig;
         BodyTier = bodyTier;
+        Genes = genes;
+        Stats = stats;
         Species = species;
-        _preferredAttack = preferredAttack;
-        Speed = speed;
-        _flashMaterial = FishFlash.CreateMaterial();
-        foreach (var slot in rig.SlotIds)
-            rig.GetSlotNode(slot).Material = _flashMaterial;
+        MaxHp = stats.Get(StatId.MaxHp);
+        Hp = MaxHp;
+
+        Presenter = new FishPresenter(rig, statusParent, depthTint);
+        Locomotion = new FishLocomotion();
+        Blackboard = new FishBlackboard();
+        Attack = new AttackExecutor(attacks);
+        _brain = new UtilityBrain(FishBehaviorSet.CreateDefault());
     }
 
-    public CutoutRig Rig { get; }
+    public CutoutRig Rig => Presenter.Rig;
+
+    public FishPresenter Presenter { get; }
+
+    public FishLocomotion Locomotion { get; }
+
+    public FishBlackboard Blackboard { get; }
+
+    public FishSenseSnapshot Sense => _perception.Snapshot;
+
+    public AttackExecutor Attack { get; }
 
     public int BodyTier { get; }
 
+    public FishGenes Genes { get; }
+
+    public StatSheet Stats { get; }
+
     public string Species { get; }
 
-    public float Speed { get; }
+    public float MaxHp { get; }
 
-    public int Hp { get; private set; } = 4;
+    public float Hp { get; private set; }
 
-    public bool Alive => _mind != Mind.KnockedOut;
+    public float InjuryRatio => Mathf.Clamp(1f - (Hp / Mathf.Max(MaxHp, 1f)), 0f, 1f);
 
-    public bool DealsDamage => _mind == Mind.Attack && _dealsDamage;
+    public bool Alive => _alive;
 
-    public string? ActiveClip => _mind == Mind.Attack ? _clip : null;
+    public bool IsAttacking => Attack.IsActive;
 
-    public int FlashStarts { get; private set; }
+    public bool DealsDamage => Attack.DealsDamage;
 
-    public float FlashAmount
+    public string? ActiveClip => Attack.ActiveClip;
+
+    public BehaviorKind CurrentBehavior => _brain.CurrentKind;
+
+    public int Kills { get; private set; }
+
+    public int MealsEaten { get; private set; }
+
+    public int ProactiveAttacks { get; private set; }
+
+    public int ProactiveAttacksWhileClean { get; private set; }
+
+    public int RetaliationStarts { get; private set; }
+
+    public int BurstStarts => Locomotion.BurstStarts;
+
+    public int FleeStarts { get; private set; }
+
+    public int HoverStarts { get; private set; }
+
+    public int ThreatDisplayStarts { get; private set; }
+
+    public int ThreatYields { get; private set; }
+
+    public int LateralLineAlerts { get; private set; }
+
+    public int YawFlipCount => Locomotion.YawFlipCount;
+
+    public bool IsBursting => Locomotion.IsBursting;
+
+    public float CurrentForwardSpeed => Locomotion.ForwardSpeed;
+
+    public int FlashStarts => Presenter.FlashStarts;
+
+    public float FlashAmount => Presenter.FlashAmount;
+
+    public float InjuryAmount => Presenter.InjuryAmount;
+
+    public Vector2 Position => Locomotion.Position;
+
+    public float Heading => Locomotion.Heading;
+
+    public float MaxAbsPitchObserved => Locomotion.MaxAbsPitchObserved;
+
+    public bool IsInnatePassive(TankRules rules) =>
+        Stats.GetStatic(StatId.Aggression) < rules.PassiveAggressionCeiling;
+
+    public bool IsInnateAggressive(TankRules rules) =>
+        Stats.GetStatic(StatId.Aggression) >= rules.ProactiveAggressionThreshold;
+
+    public (Vector2 FrontCenter, float FrontRadius, Vector2 RearCenter, float RearRadius) GetCollisionCapsules() =>
+        Locomotion.GetCollisionCapsules(Stats);
+
+    public void ApplyCollisionPush(Vector2 delta, FishArena arena)
     {
-        get
-        {
-            var value = _flashMaterial.GetShaderParameter(FishFlash.Parameter);
-            return value.VariantType == Variant.Type.Nil ? 0f : value.AsSingle();
-        }
+        if (!_alive)
+            return;
+        Locomotion.ApplyCollisionPush(delta, arena);
+        Presenter.SyncPosition(Locomotion.Position);
     }
-
-    public Vector2 Position => Rig.Root.Position;
 
     public void Boot(FishArena arena)
     {
-        _wanderPoint = arena.RandomPoint();
-        _wanderTimer = 0.4 + arena.NextDouble() * 1.2;
-        Face(Rig.Root.Rotation);
-        _velocity = Vector2.Right.Rotated(Rig.Root.Rotation) * (Speed * 0.35f);
-        Rig.Play(OpenOceanFish.SwimClip);
+        Locomotion.Boot(Rig.Root.Position, Rig.Root.Rotation, Stats, arena.Random);
+        Blackboard.WanderPoint = FishPerception.PickWanderPoint(this, arena);
+        Blackboard.WanderTimer = 1.0d + (arena.NextDouble() * 1.6d);
+        Blackboard.BreathPhase = (float)(arena.NextDouble() * Mathf.Tau);
+        Presenter.Boot(Locomotion);
+        SyncOverlayNow();
     }
 
-    public void FaceForSmoke(float heading, bool bellyUp)
-    {
-        _bellyUp = bellyUp;
-        Face(heading);
-    }
+    public void DisposeOverlay() => Presenter.DisposeOverlay();
+
+    public void FaceForSmoke(float heading, bool bellyUp) => Presenter.FaceForSmoke(heading, bellyUp);
 
     public void Step(double dt, FishArena arena)
     {
-        DecayFlash(dt);
-        ApplyShove(dt, arena);
-        if (_mind == Mind.KnockedOut)
+        if (!_alive && Presenter.IsCorpseGone)
+            return;
+
+        var fdt = (float)dt;
+        var rules = arena.Rules;
+        Presenter.DecayShaders(fdt);
+
+        if (Presenter.StepHitstop(fdt))
         {
-            Sink(dt, arena);
+            SyncOverlayNow();
             return;
         }
 
-        switch (_mind)
+        Locomotion.ApplyShove(fdt, arena);
+        Presenter.SyncPosition(Locomotion.Position);
+
+        if (!_alive)
         {
-            case Mind.Wander:
-                Wander(dt, arena);
-                break;
-            case Mind.Approach:
-                Approach(dt, arena);
-                break;
-            case Mind.Attack:
-                Attack(dt, arena);
-                break;
+            Presenter.StepImpactVisuals(fdt);
+            Locomotion.Sink(fdt, arena);
+            Presenter.StepCorpseFade(fdt, Locomotion.Position);
+            SyncOverlayNow();
+            return;
         }
+
+        Blackboard.TickTimers(dt);
+        var highRegen = CurrentBehavior is BehaviorKind.Wander or BehaviorKind.Hover;
+        Locomotion.StepTimers(fdt, Stats, rules, canRegenStamina: !Attack.IsActive, highRegen: highRegen);
+
+        var ctx = new FishBrainContext(this, arena, rules);
+        if (Attack.IsActive)
+        {
+            _perception.SyncDynamicStats(this, arena, rules);
+            var finish = Attack.Step(this, arena, rules, dt);
+            Presenter.SyncFacing(Locomotion, alive: true);
+            Presenter.SyncPosition(Locomotion.Position);
+            if (finish.Finished)
+                HandleClipFinished(ctx, finish);
+        }
+        else
+        {
+            _perception.Refresh(this, arena, rules);
+            _brain.Tick(ctx, dt);
+            Presenter.SyncFacing(Locomotion, alive: true);
+            Presenter.SyncPosition(Locomotion.Position);
+        }
+
+        Presenter.StepImpactVisuals(fdt);
+        Presenter.UpdateTailCadence(fdt, Locomotion, CurrentBehavior, Stats);
+        SyncOverlayNow();
     }
 
-    public void TakeHit(FishArena arena, Vector2 from)
+    public bool TakeHit(
+        FishArena arena,
+        CombatFish? attacker,
+        float damage,
+        Vector2 from,
+        float knockbackSpeed,
+        bool canInterruptTarget,
+        float hitstopSeconds,
+        float shakeMag)
     {
-        if (!Alive)
-            return;
-        Hp--;
-        StartFlash();
-        var away = Position - from;
-        if (away.LengthSquared() > 4f)
-        {
-            _shoveDir = away.Normalized();
-            _shoveLeft = ShoveDuration;
-        }
-        if (Hp <= 0)
-        {
-            KnockOut();
-            return;
-        }
-
-        if (_mind == Mind.Attack)
-            return;
-        BeginClip(arena, OpenOceanFish.RecoilClip, dealsDamage: false);
-    }
-
-    private void Wander(double dt, FishArena arena)
-    {
-        if (_cooldown > 0d)
-            _cooldown -= dt;
-        else if (TryAcquire(arena))
-            return;
-
-        _wanderTimer -= dt;
-        if (_wanderTimer <= 0d || Position.DistanceSquaredTo(_wanderPoint) < 28f * 28f)
-        {
-            _wanderPoint = arena.RandomPoint();
-            _wanderTimer = 1.4 + arena.NextDouble() * 2.0;
-        }
-
-        var to = _wanderPoint - Position;
-        var desired = to.LengthSquared() < 1f ? _velocity : to.Normalized() * Speed;
-        Steer(desired, dt, arena);
-    }
-
-    private void Approach(double dt, FishArena arena)
-    {
-        if (_target == null || !_target.Alive)
-        {
-            _target = null;
-            _mind = Mind.Wander;
-            return;
-        }
-
-        var to = _target.Position - Position;
-        var dist = to.Length();
-        if (dist > AcquireRange * 1.35f)
-        {
-            _target = null;
-            _mind = Mind.Wander;
-            return;
-        }
-
-        if (dist <= AttackRange)
-        {
-            BeginStrike(arena);
-            return;
-        }
-
-        Steer(to / dist * Speed, dt, arena);
-    }
-
-    private void Attack(double dt, FishArena arena)
-    {
-        _timer += dt;
-        var forward = Vector2.Right.Rotated(Rig.Root.Rotation);
-        var surge = _clip == OpenOceanFish.LungeClip ? 160f : 24f;
-        Rig.Root.Position = arena.Clamp(Position + forward * surge * (float)dt);
-
-        if (_dealsDamage && !_hitDone && _timer >= _length * 0.45d)
-        {
-            _hitDone = true;
-            TryHit(arena);
-        }
-
-        if (_timer >= _length)
-            FinishClip();
-    }
-
-    private bool TryAcquire(FishArena arena)
-    {
-        var target = PickTarget(arena);
-        if (target == null)
+        if (!_alive)
             return false;
-        _target = target;
-        if (Position.DistanceSquaredTo(target.Position) <= AttackRange * AttackRange)
-            BeginStrike(arena);
-        else
-            _mind = Mind.Approach;
-        return true;
-    }
 
-    private CombatFish? PickTarget(FishArena arena)
-    {
-        CombatFish? nearest = null;
-        CombatFish? randomPick = null;
-        var best = float.MaxValue;
-        var seen = 0;
-        foreach (var other in arena.Fish)
+        var rules = arena.Rules;
+        Hp = Mathf.Max(0f, Hp - damage);
+        arena.AddBloodPollution(damage * rules.HitPollutionPerDamage);
+        arena.EmitBloodScent(Position, Mathf.Clamp(damage * rules.HitScentPerDamage, 0.35f, 0.90f));
+        Presenter.StartFlash();
+        Presenter.SetInjuryTint(InjuryRatio);
+
+        var isKill = Hp <= 0f;
+        Presenter.TriggerImpactJuice(isKill ? 0.095f : hitstopSeconds, isKill ? 7.5f : shakeMag, new Vector2(0.82f, 1.20f), 0.16f);
+        Locomotion.ApplyKnockback(from, knockbackSpeed, Stats.Get(StatId.Mass), isKill, rules);
+
+        if (isKill)
         {
-            if (!other.Alive || ReferenceEquals(other, this))
-                continue;
-            var distSq = Position.DistanceSquaredTo(other.Position);
-            if (distSq < best)
-            {
-                best = distSq;
-                nearest = other;
-            }
-
-            if (distSq > AcquireRange * AcquireRange)
-                continue;
-            seen++;
-            if (arena.NextInt(seen) == 0)
-                randomPick = other;
+            if (attacker != null && !ReferenceEquals(attacker, this))
+                attacker.RegisterKill();
+            KnockOut(arena);
+            return true;
         }
 
-        if (nearest == null || randomPick == null)
-            return null;
-        if (best <= AttackRange * AttackRange)
-            return arena.NextDouble() < 0.75 ? nearest : randomPick;
-        return randomPick;
-    }
-
-    private void BeginStrike(FishArena arena)
-    {
-        if (_target == null || !_target.Alive)
+        if (attacker != null && !ReferenceEquals(attacker, this) && attacker.Alive)
         {
-            _mind = Mind.Wander;
-            return;
+            Blackboard.Attacker = attacker;
+            Blackboard.AggroTimer = rules.AggroMemorySeconds;
         }
 
-        var to = _target.Position - Position;
-        _hitCommitted = to.LengthSquared() <= AttackRange * AttackRange;
-        var forward = Vector2.Right.Rotated(Rig.Root.Rotation);
-        var behind = to.LengthSquared() > 1f && forward.Dot(to.Normalized()) < -0.2f;
-        string clip;
-        if (behind)
-            clip = OpenOceanFish.TailSwipeClip;
-        else
+        if (!Attack.IsActive && CurrentBehavior == BehaviorKind.Flee)
+            return false;
+
+        if (!Attack.IsActive || (canInterruptTarget && !Attack.HasSuperArmor(Stats)))
+            BeginUtilityClip(arena, OpenOceanFish.RecoilClip);
+        return false;
+    }
+
+    public float IntimidationScore(float localArousal, TankRules rules)
+    {
+        var effAggression = Mathf.Clamp(
+            Stats.GetStatic(StatId.Aggression) + (localArousal * rules.PollutionAggressionGain),
+            0f,
+            1f);
+        var size = Stats.Get(StatId.UniformScale) / CleanerFish.CombatScale;
+        return (size * 1.15f) + (effAggression * 0.70f) + ((1f - InjuryRatio) * 0.45f);
+    }
+
+    public void YieldToThreat(CombatFish dominant, FishArena arena)
+    {
+        if (!_alive || Attack.IsActive)
+            return;
+
+        var ctx = new FishBrainContext(this, arena, arena.Rules);
+        _brain.SuspendForAction(ctx);
+        Blackboard.ClearCompetingForThreatYield();
+        Blackboard.Attacker = dominant;
+        Blackboard.AggroTimer = 3.0d;
+        Blackboard.PendingThreatYield = true;
+
+        _perception.Refresh(this, arena, arena.Rules);
+        _brain.ReevaluateImmediate(ctx);
+        // 瞬态事件同帧消费后立即清零，避免跨帧滞留
+        Blackboard.PendingThreatYield = false;
+    }
+
+    internal void BeginStrike(FishArena arena, AttackMoveDef move, CombatFish target, bool isRetaliation)
+    {
+        if (!_alive || !target.Alive)
+            return;
+
+        if (!isRetaliation)
         {
-            clip = arena.NextDouble() < 0.8 ? _preferredAttack : arena.RandomAttack();
-            if (to.LengthSquared() > 1f)
-                Face(to.Angle());
+            ProactiveAttacks++;
+            if (arena.Pollution < 0.05f)
+                ProactiveAttacksWhileClean++;
         }
 
-        BeginClip(arena, clip, dealsDamage: true);
+        _brain.SuspendForAction(new FishBrainContext(this, arena, arena.Rules));
+        Attack.BeginStrike(this, arena, move, target);
     }
 
-    private void BeginClip(FishArena arena, string clip, bool dealsDamage)
+    internal void BeginUtilityClip(FishArena arena, string clipName)
     {
-        _mind = Mind.Attack;
-        _clip = clip;
-        _dealsDamage = dealsDamage;
-        _hitDone = false;
-        _timer = 0d;
-        _length = arena.Clips.Get(clip).Length;
-        Rig.SetSpineSineEnabled(!OpenOceanFish.SuspendsSpineSine(clip));
-        Rig.Play(clip);
-        if (dealsDamage)
-            arena.NotifyAttack(clip);
-    }
-
-    private void TryHit(FishArena arena)
-    {
-        if (!_hitCommitted || _target == null || !_target.Alive)
+        if (!_alive)
             return;
-        if (Position.DistanceSquaredTo(_target.Position) > AttackRange * AttackRange * 4f)
-            return;
-        _target.TakeHit(arena, Position);
+        _brain.SuspendForAction(new FishBrainContext(this, arena, arena.Rules));
+        Attack.BeginUtilityClip(this, arena, clipName);
     }
 
-    private void FinishClip()
+    internal void ApplyMealHeal(FishArena arena, float healed)
     {
-        _mind = Mind.Wander;
-        _clip = null;
-        _dealsDamage = false;
-        _cooldown = RecoverSeconds;
-        Rig.SetSpineSineEnabled(true);
-        Rig.Play(OpenOceanFish.SwimClip);
+        Hp = Mathf.Min(MaxHp, Hp + healed);
+        MealsEaten++;
+        Presenter.StartHealFlash();
+        Presenter.SetInjuryTint(InjuryRatio);
+        arena.NotifyMeatConsumed(healed);
     }
 
-    private void KnockOut()
-    {
-        _mind = Mind.KnockedOut;
-        Hp = 0;
-        _target = null;
-        _clip = null;
-        _dealsDamage = false;
-        Rig.SetSpineSineEnabled(false);
-        Rig.Player.Stop();
-        _bellyUp = true;
-        Face(Rig.Root.Rotation);
-    }
+    internal void RecordHoverStart() => HoverStarts++;
 
-    private void Sink(double dt, FishArena arena)
-    {
-        var pos = Position;
-        pos.Y = Mathf.Min(pos.Y + 48f * (float)dt, arena.Bounds.End.Y - 22f);
-        Rig.Root.Position = pos;
-        _fade = Mathf.MoveToward(_fade, 0.28f, (float)dt * 0.6f);
-        Rig.Root.Modulate = new Color(0.72f, 0.8f, 0.88f, _fade);
-    }
+    internal void RecordThreatDisplayStart() => ThreatDisplayStarts++;
 
-    private void Steer(Vector2 desired, double dt, FishArena arena)
-    {
-        var wish = desired + arena.Separation(this) + arena.WallPush(Position);
-        var max = Speed;
-        if (wish.LengthSquared() > max * max)
-            wish = wish.Normalized() * max;
-        var blend = 1f - Mathf.Exp(-4.8f * (float)dt);
-        _velocity = _velocity.Lerp(wish, blend);
-        Rig.Root.Position = arena.Clamp(Position + _velocity * (float)dt);
-        if (_velocity.LengthSquared() > 36f)
-            Face(_velocity.Angle());
-    }
+    internal void RecordThreatYield() => ThreatYields++;
 
-    private void Face(float heading) => FishFacing.Apply(Rig, heading, _bellyUp, ref _mirrored);
+    internal void RecordRetaliationStart() => RetaliationStarts++;
+
+    internal void RecordFleeStart() => FleeStarts++;
+
+    internal void RecordLateralLineAlert() => LateralLineAlerts++;
+
+    internal void SyncOverlayNow() =>
+        Presenter.SyncStatusOverlay(
+            Position,
+            Stats.Get(StatId.Radius),
+            _alive,
+            Hp,
+            MaxHp,
+            CurrentBehavior,
+            dealsDamage: Attack.DealsDamage,
+            isRecoiling: Attack.ActiveClip == OpenOceanFish.RecoilClip,
+            isEating: Attack.IsActive && !Attack.DealsDamage && Attack.ActiveClip == OpenOceanFish.BiteClip,
+            isPassive: Genes.IsPassive);
 
     internal void PrepareFadeForSmoke()
     {
-        if (Alive)
-            KnockOut();
-        _fade = 1f;
-        Rig.Root.Modulate = Colors.White;
+        if (_alive)
+            KnockOutSilent();
+        Presenter.ResetFadeForSmoke();
     }
 
-    private void StartFlash()
+    private void RegisterKill() => Kills++;
+
+    private void HandleClipFinished(FishBrainContext ctx, ClipFinishResult finish)
     {
-        _flash = FishFlash.Duration;
-        FlashStarts++;
-        _flashMaterial.SetShaderParameter(FishFlash.Parameter, 1f);
+        // 仅真实攻击招式写入攻击冷却，且不缩短已有的更长冷却（如威慑退让冷却）
+        if (finish.CompletedMove != null)
+        {
+            var whiffed = !finish.LandedStrike && finish.CompletedMove.WhiffCooldown.HasValue;
+            var cd = whiffed
+                ? finish.CompletedMove.WhiffCooldown!.Value
+                : Mathf.Lerp(0.68f, 0.42f, Stats.Get(StatId.Aggression));
+            Blackboard.AttackCooldown = Math.Max(Blackboard.AttackCooldown, cd);
+        }
+
+        if (finish.WasRecoil && Blackboard.Attacker is { Alive: true })
+        {
+            Blackboard.PendingRecoilReaction = true;
+        }
+        else if (finish.LandedStrike && finish.StrikeTarget is { Alive: true } target && finish.CompletedMove != null)
+        {
+            var awayX = Position.X >= target.Position.X ? 1f : -1f;
+            var offsetY = ((float)(ctx.Arena.NextDouble() * 2.0) - 1.0f) * 90f;
+            Blackboard.DisengagePoint = ctx.Arena.Clamp(Position + new Vector2(awayX * finish.CompletedMove.DisengageDistance, offsetY));
+            Blackboard.DisengageTimer = finish.CompletedMove.DisengageMinSeconds
+                + (ctx.Arena.NextDouble() * finish.CompletedMove.DisengageExtraSeconds);
+        }
+
+        _perception.Refresh(this, ctx.Arena, ctx.Rules);
+        _brain.ReevaluateImmediate(ctx);
+        // 瞬态事件当帧必清，防止任何边界情况下泄漏到后续帧
+        Blackboard.PendingRecoilReaction = false;
     }
 
-    private void DecayFlash(double dt)
+    private void KnockOut(FishArena arena)
     {
-        if (_flash <= 0f)
-            return;
-        _flash = Mathf.Max(0f, _flash - (float)dt);
-        var amount = _flash > FishFlash.Fade ? 1f : _flash / FishFlash.Fade;
-        _flashMaterial.SetShaderParameter(FishFlash.Parameter, amount);
+        _brain.SuspendForAction(new FishBrainContext(this, arena, arena.Rules));
+        _alive = false;
+        Hp = 0f;
+        Blackboard.ClearOnKnockout();
+        Attack.CancelOnKnockout();
+        Locomotion.SnapYawToFacing();
+        Presenter.EnterKnockoutVisuals(Locomotion, silent: false);
+        Presenter.SetInjuryTint(1f);
+        arena.SpawnMeat(Position, Genes, Stats);
     }
 
-    private void ApplyShove(double dt, FishArena arena)
+    private void KnockOutSilent()
     {
-        if (_shoveLeft <= 0f)
-            return;
-        var step = Mathf.Min((float)dt, _shoveLeft);
-        var speed = ShoveSpeed * (_shoveLeft / ShoveDuration);
-        Rig.Root.Position = arena.Clamp(Position + _shoveDir * speed * step);
-        _shoveLeft -= step;
+        _alive = false;
+        Hp = 0f;
+        Blackboard.ClearOnKnockout();
+        Attack.CancelOnKnockout();
+        Locomotion.SnapYawToFacing();
+        Presenter.EnterKnockoutVisuals(Locomotion, silent: true);
     }
 }

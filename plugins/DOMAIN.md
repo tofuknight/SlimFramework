@@ -69,7 +69,7 @@
 
 ### CutoutSkeleton
 
-`Register` 不要求已经 `Add` 的服务。取用是 `Get<CutoutSkeletonModule>()`。`Attach` 用调用方给的骨骼表和槽位表建 Godot 内置 `Skeleton2D` / `Bone2D`。槽位要么是挂在一根骨头上的 `Sprite2D`，要么是骨架上的蒙皮 `Polygon2D`（`CutoutSkinDefinition`，骨头路径相对骨架，权重和顶点对齐）。`SetSlotTexture` 两种都只改贴图。片段在同一台 `AnimationPlayer` 上，不按贴图复制。`SpineSine` 可选：调用方点名哪些骨骼，每帧把它们的旋转写成静息角加正弦；`AmplitudeScales` 与名单等长，用来让振幅沿链变化或反向，系数为 0 的骨头不写旋转；`ScaleXAmplitudes` 可选，只改这些骨头的局部 `Scale.X`（从静息收到 `1 - 振幅`），不写根节点，关掉正弦时恢复。不改骨骼层级，也不改贴图。`Tick` 尊重各骨架根节点的 `IsInsideTree()` 与 `CanProcess()`（暂停时自动跳过 `Pausable` 骨架），并把本帧还在摆动的骨架合并为一次空闲补写，避免每套各排一个 `CallDeferred`。直接调用 `Advance` 的单套骨架仍自己推迟一次。`SetUniformScale` 写根节点缩放的绝对值，保留已经有的 Y 符号。插件里没有物种、基因或玩法表。
+`Register` 不要求已经 `Add` 的服务。取用是 `Get<CutoutSkeletonModule>()`。`Attach` 用调用方给的骨骼表和槽位表建 Godot 内置 `Skeleton2D` / `Bone2D`。槽位要么是挂在一根骨头上的 `Sprite2D`，要么是骨架上的蒙皮 `Polygon2D`（`CutoutSkinDefinition`，骨头路径相对骨架，权重和顶点对齐）。`SetSlotTexture` 两种都只改贴图。片段在同一台 `AnimationPlayer` 上，不按贴图复制；`CreateRotationClip` 默认用 `Cubic` 插值，`Play` 支持可选 `customBlend`。`SpineSine` 可选：调用方点名哪些骨骼，每帧沿 `BoneNames` 由前向后滞后相位把旋转写成静息角加正弦，并支持 `SpineSineSpeedScale`（动态速率倍率）与 `SpineSineBendBias`（转向弯曲偏置）；`AmplitudeScales` 与名单等长，用来让振幅沿链变化或反向，系数为 0 的骨头不写旋转；`ScaleXAmplitudes` 可选，按 `sin²` 在每个周期对称缩短两次局部 `Scale.X`（从静息收到 `1 - 振幅`），不写根节点，关掉正弦时同步恢复旋转与缩放、重新打开时立即写回姿态。不改骨骼层级，也不改贴图。`Tick` 尊重各骨架根节点的 `IsInsideTree()` 与 `CanProcess()`（暂停时自动跳过 `Pausable` 骨架），并把本帧还在摆动的骨架合并为一次空闲补写，避免每套各排一个 `CallDeferred`。直接调用 `Advance` 的单套骨架仍自己推迟一次。`SetUniformScale` 写根节点缩放的绝对值，保留已经有的 Y 符号。插件里没有物种、基因或玩法表。
 
 ### MusicCrossfade
 

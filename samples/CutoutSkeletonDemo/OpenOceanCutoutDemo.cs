@@ -295,7 +295,7 @@ internal sealed class OpenOceanCutoutDemo
 
     private void Bite()
     {
-        _rig?.Play(OpenOceanFish.BiteClip);
+        _rig?.Play(OpenOceanFish.BiteClip, customBlend: 0.06d);
     }
 
     private void OpenCombat() => _host.GetTree().ChangeSceneToFile(CutoutScenes.Combat);
@@ -305,7 +305,7 @@ internal sealed class OpenOceanCutoutDemo
         if (_returningToSwim || _rig == null || name.ToString() != OpenOceanFish.BiteClip)
             return;
         _returningToSwim = true;
-        _rig.Play(OpenOceanFish.SwimClip);
+        _rig.Play(OpenOceanFish.SwimClip, customBlend: 0.08d);
         _returningToSwim = false;
     }
 

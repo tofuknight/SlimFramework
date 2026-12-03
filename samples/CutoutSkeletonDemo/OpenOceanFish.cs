@@ -156,40 +156,46 @@ internal static class OpenOceanFish
             Bite = rig.CreateRotationClip(BiteLength, loop: false,
             [
                 new(BoneJaw, 0d, 0f),
-                new(BoneJaw, 0.12d, 0.72f),
-                new(BoneJaw, BiteLength, 0f)
+                new(BoneJaw, 0.12d, 0.46f),
+                new(BoneJaw, BiteLength, 0f),
+                new(BoneDorsal, 0d, 0f),
+                new(BoneDorsal, 0.12d, -0.08f),
+                new(BoneDorsal, BiteLength, 0f),
+                new(BonePectoral, 0d, 0.08f),
+                new(BonePectoral, 0.12d, -0.22f),
+                new(BonePectoral, BiteLength, 0.08f)
             ]),
             Lunge = rig.CreateRotationClip(LungeLength, loop: false,
             [
                 new(BoneHead, 0d, 0f),
-                new(BoneHead, 0.14d, -0.42f),
+                new(BoneHead, 0.14d, -0.16f),
                 new(BoneHead, LungeLength, 0f),
                 new(BoneJaw, 0d, 0f),
-                new(BoneJaw, 0.16d, 0.85f),
-                new(BoneJaw, 0.30d, 0.2f),
+                new(BoneJaw, 0.16d, 0.55f),
+                new(BoneJaw, 0.30d, 0.12f),
                 new(BoneJaw, LungeLength, 0f),
                 new(BoneSpineFront, 0d, 0f),
-                new(BoneSpineFront, 0.14d, -0.28f),
+                new(BoneSpineFront, 0.14d, -0.14f),
                 new(BoneSpineFront, LungeLength, 0f)
             ]),
             TailSwipe = rig.CreateRotationClip(TailSwipeLength, loop: false,
             [
                 new(BoneTail, 0d, 0f),
-                new(BoneTail, 0.14d, 0.95f),
-                new(BoneTail, 0.30d, -0.85f),
+                new(BoneTail, 0.14d, 0.34f),
+                new(BoneTail, 0.30d, -0.30f),
                 new(BoneTail, TailSwipeLength, 0f),
                 new(BoneSpineTail, 0d, 0f),
-                new(BoneSpineTail, 0.14d, 0.42f),
-                new(BoneSpineTail, 0.30d, -0.38f),
+                new(BoneSpineTail, 0.14d, 0.18f),
+                new(BoneSpineTail, 0.30d, -0.16f),
                 new(BoneSpineTail, TailSwipeLength, 0f)
             ]),
             Recoil = rig.CreateRotationClip(RecoilLength, loop: false,
             [
                 new(BoneHead, 0d, 0f),
-                new(BoneHead, 0.08d, 0.38f),
+                new(BoneHead, 0.08d, 0.16f),
                 new(BoneHead, RecoilLength, 0f),
                 new(BoneJaw, 0d, 0f),
-                new(BoneJaw, 0.10d, -0.15f),
+                new(BoneJaw, 0.10d, 0.08f),
                 new(BoneJaw, RecoilLength, 0f)
             ])
         };

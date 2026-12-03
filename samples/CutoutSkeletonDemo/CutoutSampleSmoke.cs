@@ -178,8 +178,8 @@ internal static class CutoutSampleSmoke
 
     private static void ExpectCleaner(SlimApp app, CutoutRig placeholder, Node host)
     {
-        ExpectSheet(CleanerFish.Game, new Vector2(9.65f, -3.5f), new Vector2(-6.35f, 6.5f), jawOutside: false);
-        ExpectSheet(CleanerFish.Closeup, new Vector2(15.65f, -6.5f), new Vector2(-6.35f, 10.5f), jawOutside: true);
+        ExpectSheet(CleanerFish.Game, new Vector2(9.65f, -2f), new Vector2(2.65f, 2f), jawOutside: false);
+        ExpectSheet(CleanerFish.Closeup, new Vector2(15.65f, -1f), new Vector2(5.15f, 3f), jawOutside: false);
         var module = app.Get<CutoutSkeletonModule>();
         foreach (var slice in new[] { CleanerFish.Game, CleanerFish.Closeup })
         {
@@ -191,6 +191,7 @@ internal static class CutoutSampleSmoke
                 Expect(probe.BonePath(OpenOceanFish.BoneTail).ToString() == placeholder.BonePath(OpenOceanFish.BoneTail).ToString(), "清洁鱼的尾路径和共用片段不一致。");
                 Expect(probe.GetBone(OpenOceanFish.BoneHead).GetParent() == probe.GetBone(OpenOceanFish.BoneSpineFront), "清洁鱼的头没有跟着脊柱前段。");
                 Expect(!HasSlot(probe, OpenOceanFish.SlotRidge), "清洁鱼不该有背肌槽。");
+                Expect(probe.GetSlot(OpenOceanFish.SlotJaw).ZIndex > probe.GetSlot(OpenOceanFish.SlotHead).ZIndex, "清洁鱼的下颌应当叠在口腔底之上。");
                 Expect(probe.GetSkinnedSlot(OpenOceanFish.SlotBody).GetBoneCount() == 4, "清洁鱼的身体没有绑上脊柱。");
                 Expect(probe.GetSkinnedSlot(OpenOceanFish.SlotBody).Texture == slice.Texture(OpenOceanFish.SlotBody), "清洁鱼的身体贴图不是切片。");
                 Expect(probe.GetSlot(OpenOceanFish.SlotHead).Position.IsEqualApprox(slice.SlotPosition(OpenOceanFish.SlotHead)), "清洁鱼的头没有按源图轴点摆。");
@@ -282,6 +283,9 @@ internal static class CutoutSampleSmoke
         var jaw = slice.Pivot(OpenOceanFish.SlotJaw) - slice.PngOrigin(OpenOceanFish.SlotJaw);
         var jawImage = slice.Texture(OpenOceanFish.SlotJaw).GetImage();
         Expect(jawImage != null, "清洁鱼的下颌贴图读不出像素。");
+        var jawFront = slice.PngOrigin(OpenOceanFish.SlotJaw).X + slice.Texture(OpenOceanFish.SlotJaw).GetWidth() - 1f - slice.Pivot(OpenOceanFish.SlotJaw).X;
+        var jawBack = slice.Pivot(OpenOceanFish.SlotJaw).X - (slice.PngOrigin(OpenOceanFish.SlotJaw).X + 1f);
+        Expect(jawFront > jawBack, $"{slice.Id} 的下颌轴点偏前（前 {jawFront}px <= 后 {jawBack}px），张嘴会把后段向上甩。");
         if (jawOutside)
             Expect(jawImage!.GetPixel((int)jaw.X, (int)jaw.Y).A <= 0.1f, "特写下颌轴点被收到了不透明像素上。");
     }
@@ -317,7 +321,7 @@ internal static class CutoutSampleSmoke
         for (var i = 0; i < OpenOceanFish.SineBones.Length; i++)
         {
             var expected = OpenOceanFish.SineAmplitude * OpenOceanFish.SineAmplitudeScales[i]
-                * Mathf.Sin(((float)time * OpenOceanFish.SineFrequency * Mathf.Tau) + (i * OpenOceanFish.SinePhaseStep));
+                * Mathf.Sin(((float)time * OpenOceanFish.SineFrequency * Mathf.Tau) - (i * OpenOceanFish.SinePhaseStep));
             var actual = rig.GetBone(OpenOceanFish.SineBones[i]).Rotation;
             Expect(Mathf.Abs(actual - expected) < 0.02f, $"{OpenOceanFish.SineBones[i]} 的摆动是 {actual}，应当接近 {expected}。");
             if (OpenOceanFish.SineBones[i] == OpenOceanFish.BoneTail)
@@ -336,13 +340,13 @@ internal static class CutoutSampleSmoke
     {
         var root = rig.Root.Scale;
         var first = TailScaleX(rig, time);
-        var half = 0.5d / OpenOceanFish.SineFrequency;
-        app.TickFrame(half);
-        var second = TailScaleX(rig, time + half);
+        var quarter = 0.25d / OpenOceanFish.SineFrequency;
+        app.TickFrame(quarter);
+        var second = TailScaleX(rig, time + quarter);
         Expect(Mathf.Abs(first - second) > 0.2f, $"尾鳍局部 Scale.X 从 {first} 到 {second}，没有缩短。");
         Expect(Mathf.Min(first, second) < 0.5f, "尾鳍没有收到一半以下。");
         Expect(Mathf.Max(first, second) > 0.9f, "尾鳍没有回到接近 1。");
-        var squeezed = first < second ? time : time + half;
+        var squeezed = first < second ? time : time + quarter;
         var tailIndex = Array.IndexOf(OpenOceanFish.SineBones, OpenOceanFish.BoneTail);
         var spineIndex = Array.IndexOf(OpenOceanFish.SineBones, OpenOceanFish.BoneSpineTail);
         Expect(ExpectedScaleX(spineIndex, squeezed) > ExpectedScaleX(tailIndex, squeezed), "尾段缩短得不该比尾鳍多。");
@@ -351,6 +355,7 @@ internal static class CutoutSampleSmoke
             Expect(Mathf.IsEqualApprox(rig.GetBone(name).Scale.Y, 1f), $"骨骼 {name} 的 Y 缩放被正弦改了。");
         rig.SetSpineSineEnabled(false);
         Expect(rig.GetBone(OpenOceanFish.BoneTail).Scale.IsEqualApprox(Vector2.One), "关掉正弦后尾鳍还缩着。");
+        Expect(Mathf.Abs(rig.GetBone(OpenOceanFish.BoneTail).Rotation) < 0.001f, "关掉正弦后脊柱旋转没有复位。");
         rig.SetSpineSineEnabled(true);
     }
 
@@ -365,8 +370,9 @@ internal static class CutoutSampleSmoke
 
     private static float ExpectedScaleX(int index, double time)
     {
-        var phase = ((float)time * OpenOceanFish.SineFrequency * Mathf.Tau) + (index * OpenOceanFish.SinePhaseStep);
-        var squeeze = 0.5f + (0.5f * Mathf.Sin(phase));
+        var phase = ((float)time * OpenOceanFish.SineFrequency * Mathf.Tau) - (index * OpenOceanFish.SinePhaseStep);
+        var sinPhase = Mathf.Sin(phase);
+        var squeeze = sinPhase * sinPhase;
         return 1f - (OpenOceanFish.SineScaleX[index] * squeeze);
     }
 

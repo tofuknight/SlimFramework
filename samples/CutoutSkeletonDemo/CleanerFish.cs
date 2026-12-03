@@ -1,5 +1,6 @@
 using Godot;
 using SlimFramework.CutoutSkeleton;
+using SlimFramework.CutoutSkeletonDemo.Simulation;
 
 namespace SlimFramework.CutoutSkeletonDemo;
 
@@ -27,6 +28,12 @@ internal static class CleanerFish
 
     public const float CombatScale = 2f;
 
+    /// <summary>
+    /// 清洁鱼专用的局部 Scale.X 缩短量，和 <see cref="OpenOceanFish.SineBones"/> 对齐。
+    /// 头部和前躯干保持 0，避免父级缩放连乘压扁头和尾鳍；背鳍/胸鳍保持 0，避免相位错位抖动。
+    /// </summary>
+    public static readonly float[] SineScaleX = [0f, 0f, 0.06f, 0.18f, 0.42f, 0f, 0f];
+
     private static CleanerSlice? _game;
 
     private static CleanerSlice? _closeup;
@@ -49,8 +56,8 @@ internal static class CleanerFish
                 OpenOceanFish.Slot(OpenOceanFish.SlotPectoral, OpenOceanFish.BonePectoral, slice.SlotPosition(OpenOceanFish.SlotPectoral), 3, slice.Texture(OpenOceanFish.SlotPectoral)),
                 OpenOceanFish.Slot(OpenOceanFish.SlotDorsal, OpenOceanFish.BoneDorsal, slice.SlotPosition(OpenOceanFish.SlotDorsal), 4, slice.Texture(OpenOceanFish.SlotDorsal)),
                 OpenOceanFish.Slot(SlotFinlet, OpenOceanFish.BoneSpineTail, slice.SlotPosition(SlotFinlet), 5, slice.Texture(SlotFinlet)),
-                OpenOceanFish.Slot(OpenOceanFish.SlotJaw, OpenOceanFish.BoneJaw, slice.SlotPosition(OpenOceanFish.SlotJaw), 6, slice.Texture(OpenOceanFish.SlotJaw)),
-                OpenOceanFish.Slot(OpenOceanFish.SlotHead, OpenOceanFish.BoneHead, slice.SlotPosition(OpenOceanFish.SlotHead), 7, slice.Texture(OpenOceanFish.SlotHead))
+                OpenOceanFish.Slot(OpenOceanFish.SlotHead, OpenOceanFish.BoneHead, slice.SlotPosition(OpenOceanFish.SlotHead), 6, slice.Texture(OpenOceanFish.SlotHead)),
+                OpenOceanFish.Slot(OpenOceanFish.SlotJaw, OpenOceanFish.BoneJaw, slice.SlotPosition(OpenOceanFish.SlotJaw), 7, slice.Texture(OpenOceanFish.SlotJaw))
             ],
             SpineSine = new SpineSineDefinition
             {
@@ -59,9 +66,73 @@ internal static class CleanerFish
                 FrequencyHz = sineFrequencyHz,
                 PhaseStepRadians = OpenOceanFish.SinePhaseStep,
                 AmplitudeScales = OpenOceanFish.SineAmplitudeScales,
-                ScaleXAmplitudes = OpenOceanFish.SineScaleX
+                ScaleXAmplitudes = SineScaleX
             }
         };
+    }
+
+    /// <summary>
+    /// 按统一属性表调整清洁鱼的整体体型与各部位比例（含特征变异修饰，零硬编码特征分支）。
+    /// 部位缩放只写在槽位节点上并同步保持枢轴对齐，不干扰 Bone2D 的正弦缩放。
+    /// </summary>
+    public static void ApplyGeneMorphology(CutoutRig rig, StatSheet stats)
+    {
+        ArgumentNullException.ThrowIfNull(rig);
+        ArgumentNullException.ThrowIfNull(stats);
+
+        rig.SetUniformScale(stats.Get(StatId.UniformScale));
+
+        // 躯干厚薄：同步缩放蒙皮 Y 与背/胸/臀/小后背鳍的纵坐标，避免脱节
+        var bodyThickness = stats.Get(StatId.BodyThickness);
+        var bodyPoly = rig.GetSkinnedSlot(OpenOceanFish.SlotBody);
+        bodyPoly.Scale = new Vector2(1f, bodyThickness);
+
+        ScaleBoneRestY(rig, OpenOceanFish.BoneDorsal, bodyThickness);
+        ScaleBoneRestY(rig, OpenOceanFish.BonePectoral, bodyThickness);
+
+        // 嘴部与头部
+        var headX = stats.Get(StatId.HeadScaleX);
+        var headY = Mathf.Clamp(Mathf.Lerp(1f, bodyThickness, 0.55f), 0.88f, 1.22f);
+        ScaleSpriteAroundPivot(rig.GetSlot(OpenOceanFish.SlotHead), new Vector2(headX, headY));
+
+        var jawX = stats.Get(StatId.JawScaleX);
+        var jawY = stats.Get(StatId.JawScaleY);
+        ScaleSpriteAroundPivot(rig.GetSlot(OpenOceanFish.SlotJaw), new Vector2(jawX, jawY));
+
+        // 尾鳍大小
+        var tailScale = stats.Get(StatId.TailScale);
+        ScaleSpriteAroundPivot(rig.GetSlot(OpenOceanFish.SlotTail), new Vector2(tailScale, tailScale));
+
+        // 背鳍、胸鳍、臀鳍、小后背鳍
+        var finScale = stats.Get(StatId.FinScale);
+        ScaleSpriteAroundPivot(rig.GetSlot(OpenOceanFish.SlotDorsal), new Vector2(finScale, finScale));
+        ScaleSpriteAroundPivot(rig.GetSlot(OpenOceanFish.SlotPectoral), new Vector2(finScale, finScale));
+
+        // 臀鳍与小后背鳍挂在 SpineTail 中线上，绕各自鳍根缩放并贴合躯干厚薄
+        var spineTail = Game.ImagePoint(OpenOceanFish.BoneSpineTail);
+        ScaleFinOnMidlineBone(rig.GetSlot(SlotAnal), Game.Pivot(SlotAnal) - spineTail, bodyThickness, finScale);
+        ScaleFinOnMidlineBone(rig.GetSlot(SlotFinlet), Game.Pivot(SlotFinlet) - spineTail, bodyThickness, finScale);
+    }
+
+    private static void ScaleSpriteAroundPivot(Sprite2D sprite, Vector2 scale)
+    {
+        sprite.Position = new Vector2(sprite.Position.X * scale.X, sprite.Position.Y * scale.Y);
+        sprite.Scale = scale;
+    }
+
+    private static void ScaleBoneRestY(CutoutRig rig, string boneName, float yScale)
+    {
+        var bone = rig.GetBone(boneName);
+        bone.Position = new Vector2(bone.Position.X, bone.Position.Y * yScale);
+        bone.Rest = bone.Transform;
+    }
+
+    private static void ScaleFinOnMidlineBone(Sprite2D sprite, Vector2 rootLocal, float bodyThickness, float finScale)
+    {
+        var fromRoot = sprite.Position - rootLocal;
+        var scaledRoot = new Vector2(rootLocal.X, rootLocal.Y * bodyThickness);
+        sprite.Position = scaledRoot + (fromRoot * finScale);
+        sprite.Scale = new Vector2(finScale, finScale);
     }
 }
 
@@ -306,21 +377,9 @@ internal sealed class CleanerSlice
         for (var bone = 0; bone < names.Length; bone++)
             bones[bone] = new CutoutSkinBone { Name = names[bone], Weights = new float[count] };
 
+        const float transitionSpan = 6f;
         for (var vertex = 0; vertex < count; vertex++)
         {
-            var sourceX = vertices[vertex].X + anchor.X;
-            if (sourceX >= neckLockSourceX)
-            {
-                bones[0].Weights[vertex] = 1f;
-                continue;
-            }
-
-            if (sourceX >= finletLockMinX && sourceX <= finletLockMaxX)
-            {
-                bones[2].Weights[vertex] = 1f;
-                continue;
-            }
-
             var sum = 0f;
             for (var bone = 0; bone < names.Length; bone++)
             {
@@ -333,19 +392,33 @@ internal sealed class CleanerSlice
             if (sum <= 0.0001f)
             {
                 bones[0].Weights[vertex] = 1f;
+            }
+            else
+            {
+                for (var bone = 0; bone < names.Length; bone++)
+                    bones[bone].Weights[vertex] /= sum;
+            }
+
+            var sourceX = vertices[vertex].X + anchor.X;
+            var neckBlend = SmoothStep(neckLockSourceX - transitionSpan, neckLockSourceX, sourceX);
+            if (neckBlend > 0f)
+            {
+                BlendToBone(bones, vertex, targetBone: 0, neckBlend);
                 continue;
             }
 
-            for (var bone = 0; bone < names.Length; bone++)
-                bones[bone].Weights[vertex] /= sum;
+            var finletBlend = BandBlend(sourceX, finletLockMinX, finletLockMaxX, transitionSpan);
+            if (finletBlend > 0f)
+                BlendToBone(bones, vertex, targetBone: 2, finletBlend);
         }
 
-        // 小后背鳍那一段再往金鳍盖住不到半个像素。尾段一压，最近邻才不会在鳍和身体之间空出一格。
-        for (var vertex = 0; vertex < count; vertex++)
+        // 只对小后背鳍对应的上沿顶点微抬不到半个像素，不牵连下沿肚皮与臀鳍的贴合。
+        var topCount = xs.Count;
+        for (var vertex = 0; vertex < topCount; vertex++)
         {
             var sourceX = vertices[vertex].X + anchor.X;
             if (sourceX >= finletLockMinX && sourceX <= finletLockMaxX)
-                vertices[vertex] += new Vector2(-OverlapTexels, -OverlapTexels);
+                vertices[vertex] += new Vector2(0f, -OverlapTexels);
         }
 
         return new CutoutSkinDefinition
@@ -354,6 +427,28 @@ internal sealed class CleanerSlice
             Uv = uv,
             Bones = bones
         };
+    }
+
+    private static void BlendToBone(CutoutSkinBone[] bones, int vertex, int targetBone, float blend)
+    {
+        var inv = 1f - blend;
+        for (var bone = 0; bone < bones.Length; bone++)
+            bones[bone].Weights[vertex] = (bones[bone].Weights[vertex] * inv) + (bone == targetBone ? blend : 0f);
+    }
+
+    private static float SmoothStep(float edge0, float edge1, float x)
+    {
+        var t = Mathf.Clamp((x - edge0) / (edge1 - edge0), 0f, 1f);
+        return t * t * (3f - (2f * t));
+    }
+
+    private static float BandBlend(float x, float min, float max, float feather)
+    {
+        if (x >= min && x <= max)
+            return 1f;
+        if (x < min)
+            return SmoothStep(min - feather, min, x);
+        return 1f - SmoothStep(max, max + feather, x);
     }
 
     private static float Falloff(float x, float center, float radius)
